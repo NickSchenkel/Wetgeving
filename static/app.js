@@ -1,6 +1,6 @@
 "use strict";
 // Wetgeving — frontend zonder build-stap.
-// Routes: #/ (home, ?q=)   #/r/BWB…?label=|datum=&pad=|art=   #/r/BWB…/historie?pad=   #/status
+// Routes: #/ (home, ?q=&tab=themas)   #/thema/{id}   #/r/BWB…?label=|datum=&pad=|art=   #/r/BWB…/historie?pad=   #/status
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -231,6 +231,8 @@ async function staticApi(path) {
   if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})$/))) return sRegeling(m[1], params.get("label"), params.get("datum"));
   if (p === "/api/zoek") return sZoek(params);
   if (p === "/api/resolve") return sResolve(params.get("jci"));
+  if (p === "/api/themas") return sFetch("themas.json");
+  if ((m = p.match(/^\/api\/thema\/([a-z0-9-]+)$/))) return sFetch(`t/${m[1]}.json.gz`);
   throw new Error("Niet beschikbaar in deze versie van de app");
 }
 
@@ -382,6 +384,7 @@ async function viewHome(params) {
   setCrumb("");
   document.title = "Wetgeving";
   const q0 = params.get("q") || "";
+  let tab = params.get("tab") === "themas" ? "themas" : params.get("tab") === "wetboeken" ? "wetboeken" : homeTab();
   main.innerHTML = `<section class="hero">
       <h1>Zoek in de wet</h1>
       <div class="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
@@ -393,11 +396,25 @@ async function viewHome(params) {
     </section>
     <div id="hits"></div>
     <div id="recent"></div>
-    <div class="section-h"><h2 id="gridh">Wetboeken</h2><p id="gridp">Meest gebruikt bij de politie eerst</p></div>
+    <div class="section-h home-switch">
+      <div class="seg seg-lg" role="tablist" aria-label="Overzicht">
+        <button type="button" role="tab" data-tab="wetboeken" aria-selected="${tab === "wetboeken"}" aria-pressed="${tab === "wetboeken"}">Wetboeken</button>
+        <button type="button" role="tab" data-tab="themas" aria-selected="${tab === "themas"}" aria-pressed="${tab === "themas"}">Thema’s</button>
+      </div>
+      <p id="gridp"></p></div>
+    <h2 class="sr" id="gridh"></h2>
     <div class="grid" id="grid"><p class="loading">Laden…</p></div>`;
   const input = $("#hq");
-  let list = [];
+  let list = [], themaList = [];
   try { list = await getWetten(true); } catch (e) { $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; }
+  getThemas().then((t) => { themaList = t; if (tab === "themas") renderGrid(input.value.trim()); })
+    .catch((e) => { if (tab === "themas") $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; });
+  $$(".home-switch [data-tab]").forEach((b) => b.addEventListener("click", () => {
+    tab = b.dataset.tab; saveHomeTab(tab);
+    $$(".home-switch [data-tab]").forEach((x) => { x.setAttribute("aria-pressed", x === b); x.setAttribute("aria-selected", x === b); });
+    setHashQuiet("/", { q: input.value.trim(), datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
+    renderGrid(input.value.trim());
+  }));
 
   const renderRecent = (q) => {
     const rec = loadRecent().slice().sort((a, b) => b.t - a.t);
@@ -407,10 +424,19 @@ async function viewHome(params) {
   };
   const renderGrid = (q) => {
     renderRecent(q);
+    $("#grid").classList.toggle("tgrid", tab === "themas");
+    if (tab === "themas") {
+      const shown = q ? themaList.filter((t) => matchThema(t, q)) : themaList;
+      $("#gridh").textContent = "Thema’s";
+      $("#gridp").textContent = q ? (shown.length ? `${shown.length} thema’s met “${q}”` : "") : "Artikelen per onderwerp, uit alle wetboeken";
+      $("#grid").innerHTML = shown.length ? shown.map(themaCardHtml).join("")
+        : themaList.length ? `<p class="grid-empty">Geen thema met “${esc(q)}”.</p>` : `<p class="loading">Laden…</p>`;
+      return;
+    }
     const cite = q && parseCitation(q, list);
     const shown = cite ? [cite.wet] : q ? list.filter((w) => matchWet(w, q)) : list;
-    $("#gridh").textContent = q ? `Wetboeken met “${q}”` : "Wetboeken";
-    $("#gridp").hidden = !!q;
+    $("#gridh").textContent = "Wetboeken";
+    $("#gridp").textContent = q ? (shown.length ? `${shown.length} met “${q}”` : "") : "Meest gebruikt bij de politie eerst";
     $("#grid").innerHTML = shown.length ? shown.map(cardHtml).join("") : `<p class="grid-empty">Geen wetboek gevonden met “${esc(q)}”.</p>`;
   };
 
@@ -442,7 +468,7 @@ async function viewHome(params) {
 
   const update = debounce(() => {
     const q = input.value.trim();
-    setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "" });
+    setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
     searchArticles(q);
   }, 300);
   input.addEventListener("input", () => { renderGrid(input.value.trim()); update(); });
@@ -450,6 +476,7 @@ async function viewHome(params) {
     if (e.key === "Enter") {
       const q = input.value.trim();
       const cite = parseCitation(q, list);
+      if (tab === "themas" && !cite) { const only = themaList.filter((t) => matchThema(t, q)); if (only.length === 1) go(`/thema/${only[0].id}`); return; }
       if (cite) go(`/r/${cite.wet.bwb_id}`, { art: cite.nr });
       else { const only = list.filter((w) => w.aanwezig && matchWet(w, q)); if (only.length === 1 && q.length <= 12) go(`/r/${only[0].bwb_id}`); }
     }
@@ -460,6 +487,165 @@ async function viewHome(params) {
   if (q0) searchArticles(q0);
   onSyncDone = async () => { if (!$("#grid")) return; list = await getWetten(true); renderGrid(input.value.trim()); };
   if (!q0 && matchMedia("(min-width: 700px)").matches) input.focus();
+}
+
+// ------------------------------------------------------------------ thema's
+const HOMETAB_KEY = "wetgeving.hometab";
+function homeTab() { try { return localStorage.getItem(HOMETAB_KEY) === "themas" ? "themas" : "wetboeken"; } catch (_) { return "wetboeken"; } }
+function saveHomeTab(t) { try { localStorage.setItem(HOMETAB_KEY, t); } catch (_) {} }
+let themasP = null;
+function getThemas() { if (!themasP) themasP = api("/api/themas").catch((e) => { themasP = null; throw e; }); return themasP; }
+
+// Vaste kleur per wetboek (volgorde van de wetboekenlijst), zodat WVW 1994 overal dezelfde kleur heeft.
+const WET_KLEUREN = ["#2d5f9a", "#8a4a96", "#9a5b1c", "#1e7566", "#a8394a", "#5a6e22", "#5546b8", "#22748f", "#7a5a3a", "#3f6b47"];
+function wetColor(bwb) {
+  const i = (wetten || []).findIndex((w) => w.bwb_id === bwb);
+  const k = i >= 0 ? i : [...bwb].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return WET_KLEUREN[k % WET_KLEUREN.length];
+}
+const wetTag = (w, extra = "") => `<span class="wt" style="--wc:${wetColor(w.bwb)}" title="${esc(w.naam)}">${esc(w.afkorting)}${extra}</span>`;
+
+function matchThema(t, q) {
+  const hay = fold(`${t.titel} ${t.samenvatting} ${(t.trefwoorden || []).join(" ")} ${t.wetten.map((w) => w.afkorting).join(" ")}`);
+  const words = hay.split(/[^a-z0-9]+/);
+  return fold(q).split(/\s+/).filter(Boolean).every((x) => x.length >= 4 ? hay.includes(x) : words.some((w) => w.startsWith(x)));
+}
+
+function themaCardHtml(t) {
+  return `<a class="card tcard-home" href="#/thema/${esc(t.id)}">
+    <span class="t-title">${esc(t.titel)}</span>
+    <span class="desc">${esc(t.samenvatting)}</span>
+    <span class="meta"><span class="wts">${t.wetten.map((w) => wetTag(w)).join("")}</span><span class="cnt">${t.artikelen} artikelen</span></span>
+  </a>`;
+}
+
+const slug = (s) => fold(String(s)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const artKey = (a, w) => [slug(w.afkorting), slug(a.nr), ...(a.leden || [])].join("-");
+const ledenTekst = (l) => !l?.length ? "" : (l.length === 1 ? "lid " : "leden ") + l.join(", ").replace(/, ([^,]*)$/, " en $1");
+
+function themaArtHtml(a, w, t) {
+  const key = artKey(a, w);
+  const fut = t.toekomstig?.[a.wet];
+  const b = [];
+  if (!a.gevonden) b.push(badge("b-err", a.html ? `${ledenTekst(a.leden)} niet gevonden` : "Niet gevonden in de geldende tekst"));
+  if (a.status === "vervallen") b.push(badge("b-vervallen", "Vervallen"));
+  if (a.toekomst === "gewijzigd" && fut) b.push(`<a class="badge b-toekomstig" href="#/r/${a.wet}/historie?pad=${encodeURIComponent(a.path)}">Wijzigt per ${nl(fut.geldig_van)}</a>`);
+  if (a.toekomst === "verdwijnt" && fut) b.push(badge("b-toekomstig", "Vervalt per " + nl(fut.geldig_van)));
+  const titel = a.titel && a.titel !== a.nr ? `<span class="tc-titel">${esc(a.titel)}</span>` : "";
+  return `<article class="tcard" id="${esc(key)}" data-wet="${esc(a.wet)}" style="--wc:${wetColor(a.wet)}" ${a.leden?.length ? `data-leden="${esc(a.leden.join(","))}"` : ""}>
+    <header class="tc-head">
+      <a class="wt" href="#/r/${a.wet}" title="Open ${esc(w.naam)}">${esc(w.afkorting)}</a>
+      <h3>Artikel ${esc(a.nr)}${a.leden?.length ? `<span class="tc-leden">, ${esc(ledenTekst(a.leden))}</span>` : ""}</h3>
+      <span class="badges">${b.join("")}</span>
+    </header>
+    <p class="tc-naam">${esc(w.naam)}${titel ? " · " : ""}${titel}</p>
+    <p class="tc-why">${esc(a.toelichting)}</p>
+    ${a.html ? `<div class="law">${a.html}</div>` : `<p class="empty">Dit artikel staat niet in de geldende versie van ${esc(w.afkorting)}. Mogelijk is het vernummerd of vervallen. <a href="#/r/${a.wet}?art=${encodeURIComponent(a.nr)}">Zoek in ${esc(w.afkorting)}</a></p>`}
+    <footer class="tc-tools">
+      ${a.path ? `<a href="#/r/${a.wet}?${qs({ pad: a.path })}">Lees verder in ${esc(w.afkorting)}</a>` : ""}
+      ${a.wetten_url ? `<a href="${esc(a.wetten_url)}" target="_blank" rel="noopener">Bron</a>` : ""}
+      ${a.path ? `<a href="#/r/${a.wet}/historie?pad=${encodeURIComponent(a.path)}">Historie</a>` : ""}
+      <button type="button" data-copy="${esc(key)}">Kopieer link</button>
+    </footer>
+  </article>`;
+}
+
+// Alleen de genoemde leden tonen; de rest van het artikel staat achter één knop.
+function focusLeden(card) {
+  const want = (card.dataset.leden || "").split(",").filter(Boolean);
+  if (!want.length) return;
+  const leden = $$(".law .x-lid", card).filter((l) => !l.parentElement.closest(".x-lid"));
+  const rest = leden.filter((l) => !want.includes(($(".x-lidnr", l)?.textContent || "").trim()));
+  if (!rest.length || rest.length === leden.length) return;
+  rest.forEach((l) => l.classList.add("rest"));
+  const nrs = rest.map((l) => ($(".x-lidnr", l)?.textContent || "").trim());
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "tc-more";
+  btn.textContent = `Toon hele artikel (ook ${ledenTekst(nrs)})`;
+  btn.addEventListener("click", () => {
+    const open = card.classList.toggle("all");
+    btn.textContent = open ? "Alleen " + ledenTekst(want) : `Toon hele artikel (ook ${ledenTekst(nrs)})`;
+  });
+  $(".law", card).after(btn);
+}
+
+async function viewThema(id, params) {
+  main.innerHTML = `<p class="loading">Laden…</p>`;
+  let t;
+  try { [t] = await Promise.all([api(`/api/thema/${encodeURIComponent(id)}`), getWetten().catch(() => null)]); }
+  catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)} <a href="#/?tab=themas">Naar alle thema’s</a></p>`; return; }
+  document.title = `${t.titel} — Wetgeving`;
+  setCrumb(`<a href="#/?tab=themas">Thema’s</a><span>${esc(t.titel)}</span>`);
+  const W = Object.fromEntries(t.wetten.map((w) => [w.bwb, w]));
+  const index = t.onderdelen.map((o, i) => `<div class="ti-sec"><a class="ti-h" href="#s-${i}" data-goto="s-${i}">${esc(o.sectie)}</a>
+      ${o.artikelen.map((a) => `<a class="ti-a" href="#${esc(artKey(a, W[a.wet]))}" data-goto="${esc(artKey(a, W[a.wet]))}" data-wet="${esc(a.wet)}">
+        ${wetTag(W[a.wet])}<span>${esc(a.nr)}${a.leden?.length ? `<small> ${esc(a.leden.length === 1 ? "lid " + a.leden[0] : "lid " + a.leden.join(", "))}</small>` : ""}</span></a>`).join("")}</div>`).join("");
+  const body = t.onderdelen.map((o, i) => `<section class="th-sec" id="s-${i}">
+      <h2>${esc(o.sectie)}<span>${o.artikelen.length}</span></h2>
+      ${o.artikelen.map((a) => themaArtHtml(a, W[a.wet], t)).join("")}
+    </section>`).join("");
+  main.innerHTML = `<div class="th-head">
+      <h1>${esc(t.titel)}</h1>
+      <p class="lede">${esc(t.samenvatting)}</p>
+      <div class="th-wetten" role="group" aria-label="Toon artikelen uit">
+        ${t.wetten.map((w) => `<button type="button" class="wbtn" data-filter="${esc(w.bwb)}" aria-pressed="false" style="--wc:${wetColor(w.bwb)}">
+          <b>${esc(w.afkorting)}</b><span>${esc(w.naam)}</span><i>${w.aantal}</i></button>`).join("")}
+      </div>
+      ${t.letop ? `<p class="wb-notice past">${esc(t.letop)}</p>` : ""}
+      <p class="th-note">De korte toelichting bij elk artikel is een eigen samenvatting, geen wettekst. De wettekst is de geldende tekst uit het BWB.</p>
+    </div>
+    <div class="wb th">
+      <nav class="toc th-toc" id="toc" aria-label="Artikelen in dit thema">${index}</nav>
+      <div class="th-body">${body}</div>
+    </div>`;
+  $$(".tcard[data-leden]").forEach(focusLeden);
+  $$(".tcard").forEach((c) => setImages(c, c.dataset.wet, t.onderdelen.flatMap((o) => o.artikelen).find((a) => a.wet === c.dataset.wet)?.versie || ""));
+
+  // Filter op wetboek
+  let filter = null;
+  const applyFilter = () => {
+    $$(".th-wetten [data-filter]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filter === filter));
+    $$(".tcard, .ti-a").forEach((el) => (el.hidden = !!filter && el.dataset.wet !== filter));
+    $$(".th-sec").forEach((s) => (s.hidden = !$(".tcard:not([hidden])", s)));
+    $$(".ti-sec").forEach((s) => (s.hidden = !$(".ti-a:not([hidden])", s)));
+    $(".th-wetten").classList.toggle("filtering", !!filter);
+  };
+  $(".th-wetten").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-filter]"); if (!b) return;
+    filter = filter === b.dataset.filter ? null : b.dataset.filter; applyFilter();
+  });
+
+  const goto = (key, smooth = true) => {
+    const el = document.getElementById(key); if (!el) return;
+    if (el.hidden) { filter = null; applyFilter(); }
+    el.scrollIntoView({ block: "start", behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    if (el.classList.contains("tcard")) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+    setHashQuiet(`/thema/${t.id}`, { k: key });
+  };
+  $("#toc").addEventListener("click", (e) => { const a = e.target.closest("[data-goto]"); if (!a) return; e.preventDefault(); goto(a.dataset.goto); });
+  $(".th-body").addEventListener("click", async (e) => {
+    const copy = e.target.closest("[data-copy]"); if (!copy) return;
+    const url = `${location.origin}${location.pathname}#/thema/${t.id}?${qs({ k: copy.dataset.copy })}`;
+    try { await navigator.clipboard.writeText(url); copy.textContent = "Gekopieerd"; setTimeout(() => (copy.textContent = "Kopieer link"), 1500); }
+    catch (_) { prompt("Kopieer deze link", url); }
+  });
+
+  // Waar ben ik: markeer het artikel bovenaan in de index
+  const cards = $$(".tcard"), links = new Map($$(".ti-a").map((a) => [a.dataset.goto, a]));
+  const spy = () => {
+    const line = 56 + 24;
+    let cur = null;
+    for (const c of cards) { if (c.hidden) continue; if (c.getBoundingClientRect().top - line <= 0) cur = c; else break; }
+    cur = cur || cards.find((c) => !c.hidden);
+    links.forEach((a, k) => a.classList.toggle("here", k === cur?.id));
+  };
+  const onScroll = () => requestAnimationFrame(spy);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  wbCleanup = () => window.removeEventListener("scroll", onScroll);
+  spy();
+
+  if (params.get("k") && document.getElementById(params.get("k"))) goto(params.get("k"), false);
+  else window.scrollTo(0, 0);
 }
 
 // ------------------------------------------------------------------ wetboek
@@ -951,6 +1137,7 @@ async function viewStatus() {
       <div class="stat"><h3>In de database</h3><p>${s.aantallen.regelingen} regelingen, ${s.aantallen.versies} versies</p>${s.hash_niet_bevestigd ? `<p class="hint" style="font-weight:400">${s.hash_niet_bevestigd} oudere versies: hash van KOOP hoort bij een ander bestand; geladen na identiteits- en tekstcontrole.</p>` : ""}</div>
       <div class="stat"><h3>Controles (7 dagen, probleem vanaf ${s.afwijking_drempel} verschillen)</h3><p style="font-weight:500;font-size:.92rem">Hash: ${sum("hash")}<br>Herparse: ${sum("reparse")}<br>wetten.overheid.nl: ${sum("wetten")}</p></div>
     </div>
+    <div id="themacheck"></div>
     <h2>Synchronisaties</h2>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Gestart</th><th>Soort</th><th>Resultaat</th><th>Regelingen</th><th>Nieuw</th><th>Gewijzigd</th><th>Ingetrokken</th><th>Fouten</th><th>Melding</th></tr></thead>
     <tbody>${s.runs.map((r) => `<tr><td>${nlTime(r.started)}</td><td>${esc(r.kind)}</td><td class="r-${r.status}">${esc(r.status)}</td><td>${r.regelingen}</td><td>${r.nieuw}</td><td>${r.bijgewerkt}</td><td>${r.ingetrokken}</td><td>${r.fouten}</td><td>${esc(r.message || "")}</td></tr>`).join("") || `<tr><td colspan="9">Nog geen synchronisaties.</td></tr>`}</tbody></table></div>
@@ -961,6 +1148,13 @@ async function viewStatus() {
     <h2>Integriteit</h2>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Tijd</th><th>Controle</th><th>Versie</th><th>Resultaat</th><th>Toelichting</th></tr></thead>
     <tbody>${s.controles.filter((c) => c.kind !== "wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td>${c.kind === "hash" ? "SHA-512" : "Herparse"}</td><td>${esc(c.bwb_id)} ${esc(c.label)}</td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen controles.</td></tr>`}</tbody></table></div>`;
+  getThemas().then((th) => {
+    const probs = th.flatMap((t) => t.problemen.map((p) => `${t.titel}: ${p}`));
+    const n = th.reduce((a, t) => a + t.artikelen, 0);
+    $("#themacheck").innerHTML = `<h2>Thema’s</h2><p class="hint">${th.length} thema’s met ${n} verwijzingen naar artikelen. ${probs.length
+      ? `<span class="r-afwijking">${probs.length} verwijzing(en) kloppen niet meer met de geldende tekst:</span></p><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+      : `<span class="r-ok">Alle verwijzingen staan in de geldende tekst.</span></p>`}`;
+  }).catch(() => {});
 }
 
 // ------------------------------------------------------------------ router
@@ -981,6 +1175,7 @@ async function route() {
   try {
     if (!parts.length) await viewHome(params);
     else if (parts[0] === "status") await viewStatus();
+    else if (parts[0] === "thema" && parts[1]) await viewThema(parts[1], params);
     else if (parts[0] === "r" && parts[2] === "historie") await viewHistorie(parts[1], params);
     else if (parts[0] === "r") await viewRegeling(parts[1], params);
     else if (parts[0] === "regelingen" || parts[0] === "zoek") go("/", { q: params.get("q") });

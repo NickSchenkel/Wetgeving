@@ -1,0 +1,1138 @@
+{
+ "_uitleg": "Thema's: artikelen uit verschillende wetboeken bij elkaar. 'wet' = BWB-id, 'nr' = artikelnummer (tekst), 'leden' = relevante leden (leeg = hele artikel). De toelichting is eigen tekst, geen wettekst. Elke verwijzing wordt bij het bouwen gecontroleerd tegen de geldende versie.",
+ "secties": [
+  "Wat is strafbaar",
+  "Bevoegdheden",
+  "Werkwijze en waarborgen",
+  "Straf en maatregelen"
+ ],
+ "themas": [
+  {
+   "id": "rijden-onder-invloed",
+   "titel": "Rijden onder invloed",
+   "samenvatting": "Alcohol, drugs en geneesmiddelen in het verkeer: van het verbod en de grenswaarden tot blaastest, bloedonderzoek en het innemen van het rijbewijs.",
+   "trefwoorden": [
+    "alcohol",
+    "drugs",
+    "blaastest",
+    "ademanalyse",
+    "speekseltest",
+    "promille",
+    "rijbewijs"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "8",
+       "toelichting": "Het verbod op rijden onder invloed, met de grenswaarden voor alcohol in adem en bloed (lagere grens voor beginnende bestuurders) en de koppeling aan de drugsgrenswaarden."
+      },
+      {
+       "wet": "BWBR0038936",
+       "nr": "2",
+       "toelichting": "Welke drugs onder de wettelijke grenswaarden vallen."
+      },
+      {
+       "wet": "BWBR0038936",
+       "nr": "3",
+       "toelichting": "De grenswaarden per drug, bij enkelvoudig gebruik en bij combinaties."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "160",
+       "leden": [
+        "5"
+       ],
+       "toelichting": "Voorlopig onderzoek zonder verdenking: blaastest, speekseltest of onderzoek van psychomotorische, oog- en spraakfuncties."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "163",
+       "toelichting": "Bij verdenking van art. 8: bevel tot ademanalyse, bloedonderzoek of urineonderzoek, en wat er gebeurt bij weigeren."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "164",
+       "toelichting": "Het rijbewijs moet worden afgegeven bij een proces-verbaal; verplicht bij onder meer een alcoholgehalte boven de grenzen in lid 2."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0038936",
+       "nr": "6",
+       "toelichting": "Hoe het voorlopig ademonderzoek (blaastest) wordt uitgevoerd."
+      },
+      {
+       "wet": "BWBR0038936",
+       "nr": "7",
+       "toelichting": "Vervolg als de blaastest boven de grens uitkomt: ademanalyse of bloedonderzoek."
+      },
+      {
+       "wet": "BWBR0038936",
+       "nr": "4",
+       "toelichting": "Uitvoering van het onderzoek naar psychomotorische functies en oog- en spraakfuncties."
+      },
+      {
+       "wet": "BWBR0038936",
+       "nr": "8",
+       "toelichting": "Uitvoering van het speekselonderzoek op drugs."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "176",
+       "toelichting": "Strafbepalingen, onder meer voor rijden onder invloed."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "179",
+       "toelichting": "Ontzegging van de rijbevoegdheid als bijkomende straf."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "voertuigcontrole",
+   "titel": "Voertuigcontrole",
+   "samenvatting": "Een voertuig laten stoppen, papieren controleren en het voertuig onderzoeken: wie mag wat, en op welke grond.",
+   "trefwoorden": [
+    "stopteken",
+    "staandehouding verkeer",
+    "kenteken",
+    "rijbewijs",
+    "doorzoeken auto",
+    "verkeerscontrole"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "107",
+       "leden": [
+        "1"
+       ],
+       "toelichting": "Rijbewijsplicht voor de bestuurder van een motorrijtuig."
+      },
+      {
+       "wet": "BWBR0004825",
+       "nr": "82",
+       "toelichting": "Weggebruikers moeten aanwijzingen van bevoegde personen opvolgen, ook mondeling of met gebaren."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "159",
+       "toelichting": "Wie belast is met de opsporing van verkeersfeiten."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "160",
+       "leden": [
+        "1",
+        "4"
+       ],
+       "toelichting": "Laten stilhouden en inzage vorderen van rijbewijs en kentekenbewijs; het voertuig onderzoeken en zo nodig naar een nabije plek laten brengen."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "51",
+       "leden": [
+        "1",
+        "4"
+       ],
+       "toelichting": "Vervoermiddelen onderzoeken op wapens bij een redelijke aanleiding."
+      },
+      {
+       "wet": "BWBR0001941",
+       "nr": "9",
+       "leden": [
+        "1"
+       ],
+       "toelichting": "Toegang tot vervoermiddelen bij een redelijk vermoeden van drugs."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "161",
+       "toelichting": "Innemen en doorgeleiden van een rijbewijs dat ingeleverd of overgegeven moet worden."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "177",
+       "toelichting": "Strafbepaling, onder meer voor rijden zonder rijbewijs (art. 107) en het niet voldoen aan art. 160."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overlast",
+   "titel": "Overlast en openbare orde",
+   "samenvatting": "Baldadigheid, lastigvallen en geluidsoverlast, en de bevoegdheden van de burgemeester om de openbare orde te handhaven.",
+   "trefwoorden": [
+    "burengerucht",
+    "geluid",
+    "hangjongeren",
+    "noodbevel",
+    "gebiedsverbod",
+    "baldadigheid"
+   ],
+   "letop": "Veel overlastregels staan in de APV van de gemeente. Die zitten niet in het Basiswettenbestand en dus niet in deze app.",
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "424",
+       "toelichting": "Baldadigheid tegen personen of goederen op of aan de openbare weg."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "426bis",
+       "toelichting": "Iemand op de openbare weg belemmeren of hinderlijk lastigvallen."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "431",
+       "toelichting": "Rumoer of burengerucht waardoor de nachtrust kan worden verstoord."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "141",
+       "toelichting": "Openlijk in vereniging geweld plegen tegen personen of goederen."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0005416",
+       "nr": "172",
+       "toelichting": "De burgemeester handhaaft de openbare orde en kan bevelen geven om verstoring te voorkomen of te beëindigen."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "172a",
+       "toelichting": "Gebiedsverbod, groepsverbod en meldplicht bij herhaalde verstoring."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "175",
+       "toelichting": "Noodbevel bij ernstige wanordelijkheden of rampen."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "176",
+       "toelichting": "Noodverordening in dezelfde omstandigheden."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "184",
+       "toelichting": "Niet voldoen aan een bevel of vordering van een ambtenaar."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fouilleren",
+   "titel": "Fouilleren",
+   "samenvatting": "De verschillende soorten fouillering naast elkaar: veiligheid, insluiting, identiteit, onderzoek bij verdenking en preventief fouilleren.",
+   "trefwoorden": [
+    "veiligheidsfouillering",
+    "insluitingsfouillering",
+    "onderzoek aan kleding",
+    "preventief fouilleren",
+    "veiligheidsrisicogebied"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0031788",
+       "nr": "7",
+       "leden": [
+        "3"
+       ],
+       "toelichting": "Veiligheidsfouillering: bij onmiddellijk dreigend gevaar voor leven of veiligheid."
+      },
+      {
+       "wet": "BWBR0031788",
+       "nr": "7",
+       "leden": [
+        "4"
+       ],
+       "toelichting": "Fouillering van een te vervoeren of in te sluiten persoon op gevaarlijke voorwerpen."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "55b",
+       "toelichting": "Identiteitsfouillering: kleding onderzoeken als een verdachte zijn identiteit niet kan aantonen."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "56",
+       "leden": [
+        "1",
+        "4"
+       ],
+       "toelichting": "Onderzoek aan lichaam of kleding van een aangehouden verdachte bij ernstige bezwaren."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "52",
+       "leden": [
+        "2",
+        "3"
+       ],
+       "toelichting": "Onderzoek aan kleding op wapens; in een veiligheidsrisicogebied ook zonder concrete aanleiding (preventief fouilleren)."
+      },
+      {
+       "wet": "BWBR0001941",
+       "nr": "9",
+       "leden": [
+        "2"
+       ],
+       "toelichting": "Onderzoek aan kleding bij verdenking van een drugsmisdrijf en ernstige bezwaren."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006589",
+       "nr": "28",
+       "toelichting": "Insluitingsfouillering: hoe de ingeslotene vooraf wordt onderzocht."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "29",
+       "toelichting": "Wanneer iemand zich moet ontkleden."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "151b",
+       "toelichting": "Aanwijzing van een veiligheidsrisicogebied via de gemeenteraad en de burgemeester."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "174b",
+       "toelichting": "Spoedaanwijzing van een veiligheidsrisicogebied voor ten hoogste twaalf uur."
+      },
+      {
+       "wet": "BWBR0001840",
+       "nr": "11",
+       "toelichting": "Grondrecht op onaantastbaarheid van het lichaam; fouillering is een beperking die een wettelijke grondslag nodig heeft."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "aanhouden",
+   "titel": "Aanhouden en ophouden",
+   "samenvatting": "Van redelijk vermoeden van schuld tot aanhouding, voorgeleiding en ophouden voor onderzoek.",
+   "trefwoorden": [
+    "aanhouding",
+    "heterdaad",
+    "verdachte",
+    "voorgeleiden",
+    "ophouden voor onderzoek",
+    "staande houden"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "27",
+       "leden": [
+        "1"
+       ],
+       "toelichting": "Wie verdachte is: een redelijk vermoeden van schuld aan een strafbaar feit."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "53",
+       "toelichting": "Aanhouden bij ontdekking op heterdaad; iedereen mag dat, de opsporingsambtenaar moet de verdachte daarna voorgeleiden."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "54",
+       "toelichting": "Aanhouden buiten heterdaad: op bevel van de officier van justitie; kan dat niet worden afgewacht, dan door de hulpofficier of de opsporingsambtenaar zelf."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "55",
+       "toelichting": "Plaatsen betreden om een verdachte aan te houden; voor een woning zonder toestemming gelden de regels van de Awbi."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "56a",
+       "toelichting": "Ophouden voor onderzoek na voorgeleiding: maximaal zes of negen uur, nacht niet meegerekend."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "22",
+       "toelichting": "Handboeien bij vervoer of verplaatsing van iemand die van zijn vrijheid is beroofd."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "23",
+       "toelichting": "Melden van het gebruik van vrijheidsbeperkende middelen."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "27",
+       "toelichting": "Een familielid of huisgenoot op de hoogte stellen van de vrijheidsbeneming."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "identificatie",
+   "titel": "Identificatie",
+   "samenvatting": "Identiteitsbewijs vorderen, de identiteit van een verdachte vaststellen en wat er gebeurt als iemand zich niet kan identificeren.",
+   "trefwoorden": [
+    "id-plicht",
+    "identiteitsbewijs",
+    "WID",
+    "legitimeren",
+    "identiteitsfouillering"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0006297",
+       "nr": "2",
+       "toelichting": "Iedereen vanaf 14 jaar moet op vordering een identiteitsbewijs tonen."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "447e",
+       "toelichting": "Strafbaarstelling van het niet tonen van een identiteitsbewijs."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0031788",
+       "nr": "8",
+       "toelichting": "Bevoegdheid om inzage van een identiteitsbewijs te vorderen voor de uitvoering van de politietaak."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "52",
+       "toelichting": "Identiteit van een verdachte vaststellen."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "55b",
+       "toelichting": "Identiteitsfouillering als de verdachte zijn identiteit niet kan aantonen."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "27a",
+       "toelichting": "Hoe de identiteit van een verdachte wordt vastgesteld: personalia en een identiteitsbewijs."
+      },
+      {
+       "wet": "BWBR0006297",
+       "nr": "1",
+       "toelichting": "Welke documenten gelden als geldig identiteitsbewijs."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "2",
+       "toelichting": "De agent legitimeert zich, in burgerkleding ongevraagd."
+      },
+      {
+       "wet": "BWBR0001840",
+       "nr": "10",
+       "toelichting": "Grondrecht op privacy; een identiteitscontrole is een beperking die een wettelijke grondslag nodig heeft."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geweld",
+   "titel": "Geweldgebruik en noodweer",
+   "samenvatting": "Wanneer de politie geweld mag gebruiken, de regels per geweldsmiddel en de strafuitsluitingsgronden.",
+   "trefwoorden": [
+    "geweldsaanwending",
+    "vuurwapen",
+    "pepperspray",
+    "traangas",
+    "handboeien",
+    "noodweer",
+    "proportionaliteit"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0031788",
+       "nr": "7",
+       "leden": [
+        "1"
+       ],
+       "toelichting": "Geweld en vrijheidsbeperkende middelen: alleen als het doel dat rechtvaardigt en niet anders bereikt kan worden (proportionaliteit en subsidiariteit), zo mogelijk na een waarschuwing."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "7",
+       "toelichting": "Wanneer gebruik van een vuurwapen geoorloofd is."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "13",
+       "toelichting": "Regels voor het gebruik van traangas."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "22",
+       "toelichting": "Handboeien bij vervoer of verplaatsing."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006589",
+       "nr": "23",
+       "toelichting": "Meldplicht na gebruik van vrijheidsbeperkende middelen."
+      },
+      {
+       "wet": "BWBR0006589",
+       "nr": "24",
+       "toelichting": "Zorg voor gewonde of zieke personen."
+      },
+      {
+       "wet": "BWBR0031788",
+       "nr": "9",
+       "toelichting": "Grondslag voor de Ambtsinstructie."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "41",
+       "toelichting": "Noodweer en noodweerexces."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "42",
+       "toelichting": "Niet strafbaar bij uitvoering van een wettelijk voorschrift, en de ambtenaar die rechtmatig geweld gebruikt."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "43",
+       "toelichting": "Niet strafbaar bij uitvoering van een bevoegd gegeven ambtelijk bevel."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "huiselijk-geweld",
+   "titel": "Huiselijk geweld",
+   "samenvatting": "Mishandeling en bedreiging in huiselijke kring en het tijdelijk huisverbod.",
+   "trefwoorden": [
+    "huisverbod",
+    "mishandeling",
+    "partnergeweld",
+    "bedreiging",
+    "Wth"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "300",
+       "toelichting": "Mishandeling."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "302",
+       "toelichting": "Zware mishandeling."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "285",
+       "toelichting": "Bedreiging."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0024649",
+       "nr": "2",
+       "toelichting": "De burgemeester kan een huisverbod opleggen als iemands aanwezigheid in de woning ernstig en onmiddellijk gevaar oplevert."
+      },
+      {
+       "wet": "BWBR0024649",
+       "nr": "3",
+       "toelichting": "Mandaat aan de hulpofficier van justitie."
+      },
+      {
+       "wet": "BWBR0024649",
+       "nr": "4",
+       "toelichting": "Bevoegdheid om de woning te betreden om het huisverbod op te leggen."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "304",
+       "toelichting": "Strafverhoging bij mishandeling, onder meer van een partner, huisgenoot of kind (lid 1 onder 1°) en van een ambtenaar in functie (lid 1 onder 3°).",
+       "leden": [
+        "1"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "drugs",
+   "titel": "Drugs",
+   "samenvatting": "Harddrugs en softdrugs: verboden handelingen, bevoegdheden bij controle en de straffen.",
+   "trefwoorden": [
+    "opium",
+    "harddrugs",
+    "softdrugs",
+    "cannabis",
+    "lijst I",
+    "lijst II",
+    "bezit"
+   ],
+   "letop": "De lijsten I en II met de middelen zelf staan als bijlage bij de Opiumwet; open de Opiumwet om ze te bekijken.",
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0001941",
+       "nr": "2",
+       "toelichting": "Verboden handelingen met middelen van lijst I (harddrugs)."
+      },
+      {
+       "wet": "BWBR0001941",
+       "nr": "3",
+       "toelichting": "Verboden handelingen met middelen van lijst II (softdrugs)."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0001941",
+       "nr": "9",
+       "toelichting": "Toegang tot vervoermiddelen en plaatsen, onderzoek aan kleding en inbeslagneming."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001941",
+       "nr": "10",
+       "toelichting": "Straffen voor harddrugs."
+      },
+      {
+       "wet": "BWBR0001941",
+       "nr": "11",
+       "toelichting": "Straffen voor softdrugs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wapens",
+   "titel": "Wapens",
+   "samenvatting": "De wapencategorieën, wat verboden is en de controlebevoegdheden, ook in een veiligheidsrisicogebied.",
+   "trefwoorden": [
+    "mes",
+    "vuurwapen",
+    "categorie",
+    "dragen",
+    "voorhanden hebben",
+    "preventief fouilleren"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0008804",
+       "nr": "2",
+       "toelichting": "De wapencategorieën en wat daaronder valt."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "13",
+       "toelichting": "Verboden handelingen met wapens van categorie I."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "26",
+       "toelichting": "Verbod op voorhanden hebben van wapens en munitie van categorie II en III."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "27",
+       "toelichting": "Verbod op dragen van wapens van categorie II, III en IV."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0008804",
+       "nr": "49",
+       "toelichting": "Doorzoeking ter inbeslagneming op plaatsen waar wapens vermoed worden."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "51",
+       "toelichting": "Vervoermiddelen onderzoeken op wapens."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "52",
+       "toelichting": "Inbeslagneming en onderzoek aan kleding, ook preventief in een veiligheidsrisicogebied."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0005416",
+       "nr": "151b",
+       "toelichting": "Aanwijzing van een veiligheidsrisicogebied."
+      },
+      {
+       "wet": "BWBR0005416",
+       "nr": "174b",
+       "toelichting": "Spoedaanwijzing van een veiligheidsrisicogebied voor ten hoogste twaalf uur."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0008804",
+       "nr": "55",
+       "toelichting": "Straffen voor overtreding van de wapenverboden."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "binnentreden",
+   "titel": "Binnentreden van een woning",
+   "samenvatting": "Wanneer de politie zonder toestemming een woning in mag, met welke machtiging en wat er daarna moet gebeuren.",
+   "trefwoorden": [
+    "woning",
+    "machtiging",
+    "Awbi",
+    "huisrecht",
+    "hulpverlening"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "55",
+       "toelichting": "Plaatsen betreden om een verdachte aan te houden; voor een woning zonder toestemming gelden de regels van de Awbi."
+      },
+      {
+       "wet": "BWBR0031788",
+       "nr": "7",
+       "leden": [
+        "2"
+       ],
+       "toelichting": "Toegang tot elke plaats om hulp te verlenen."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "96",
+       "toelichting": "Bij heterdaad of verdenking van een misdrijf uit art. 67: voorwerpen in beslag nemen en daarvoor elke plaats betreden."
+      }
+     ]
+    },
+    {
+     "sectie": "Werkwijze en waarborgen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001840",
+       "nr": "12",
+       "toelichting": "Grondrecht: binnentreden zonder toestemming alleen in wettelijke gevallen en met de voorgeschreven waarborgen."
+      },
+      {
+       "wet": "BWBR0006763",
+       "nr": "1",
+       "toelichting": "Legitimeren en het doel van het binnentreden meedelen."
+      },
+      {
+       "wet": "BWBR0006763",
+       "nr": "2",
+       "toelichting": "Zonder toestemming is een schriftelijke machtiging nodig."
+      },
+      {
+       "wet": "BWBR0006763",
+       "nr": "3",
+       "toelichting": "Wie een machtiging tot binnentreden mag geven."
+      },
+      {
+       "wet": "BWBR0006763",
+       "nr": "6",
+       "toelichting": "Wat er in de machtiging moet staan."
+      },
+      {
+       "wet": "BWBR0006763",
+       "nr": "10",
+       "toelichting": "Schriftelijk verslag na binnentreden zonder toestemming."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "verzet",
+   "titel": "Verzet en belediging van de politie",
+   "samenvatting": "Geweld, verzet, bedreiging en belediging tegen ambtenaren in functie, en het negeren van bevelen.",
+   "trefwoorden": [
+    "wederspannigheid",
+    "verzet",
+    "belediging",
+    "bedreiging",
+    "bevel",
+    "vordering"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "180",
+       "toelichting": "Wederspannigheid: met geweld of bedreiging verzet tegen een ambtenaar in de rechtmatige uitoefening van zijn bediening."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "184",
+       "toelichting": "Niet voldoen aan een bevel of vordering van een ambtenaar."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "266",
+       "toelichting": "Eenvoudige belediging."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "285",
+       "toelichting": "Bedreiging."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "181",
+       "toelichting": "Zwaardere straf als verzet letsel of de dood tot gevolg heeft."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "267",
+       "toelichting": "Strafverhoging bij belediging van een ambtenaar tijdens of over zijn werk."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "304",
+       "toelichting": "Strafverhoging bij mishandeling van een ambtenaar gedurende of ter zake van zijn werk (lid 1 onder 3°)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "diefstal",
+   "titel": "Diefstal en heling",
+   "samenvatting": "Eenvoudige en gekwalificeerde diefstal, diefstal met geweld en heling.",
+   "trefwoorden": [
+    "winkeldiefstal",
+    "inbraak",
+    "braak",
+    "heling",
+    "beroving"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0001854",
+       "nr": "310",
+       "toelichting": "Eenvoudige diefstal: wegnemen met het oogmerk van wederrechtelijke toe-eigening."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "311",
+       "toelichting": "Gekwalificeerde diefstal, zoals in vereniging, bij nacht in een woning of door middel van braak."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "312",
+       "toelichting": "Diefstal met geweld of bedreiging met geweld."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "416",
+       "toelichting": "Opzetheling."
+      },
+      {
+       "wet": "BWBR0001854",
+       "nr": "417bis",
+       "toelichting": "Schuldheling."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "53",
+       "toelichting": "Aanhouden op heterdaad, ook door burgers zoals winkelpersoneel."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "95",
+       "toelichting": "Inbeslagneming van voorwerpen die de staande gehouden of aangehouden verdachte bij zich heeft."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "verkeersongeval",
+   "titel": "Verkeersongeval",
+   "samenvatting": "Gevaarlijk rijgedrag, schuld aan een ongeval en doorrijden na een ongeval.",
+   "trefwoorden": [
+    "aanrijding",
+    "doorrijden",
+    "schuld",
+    "letsel"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "5",
+       "toelichting": "Gevaar of hinder op de weg veroorzaken."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "6",
+       "toelichting": "Een verkeersongeval door schuld met zwaar letsel of de dood als gevolg."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "7",
+       "toelichting": "Doorrijden na een ongeval (de plaats verlaten)."
+      }
+     ]
+    },
+    {
+     "sectie": "Straf en maatregelen",
+     "artikelen": [
+      {
+       "wet": "BWBR0006622",
+       "nr": "177",
+       "toelichting": "Strafbepaling voor onder meer art. 5."
+      },
+      {
+       "wet": "BWBR0006622",
+       "nr": "179",
+       "toelichting": "Ontzegging van de rijbevoegdheid, onder meer bij art. 6 en 7."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alcohol-jongeren",
+   "titel": "Alcohol en jongeren",
+   "samenvatting": "Leeftijdsgrens bij verkoop en schenken, en het verbod voor jongeren om alcohol bij zich te hebben.",
+   "trefwoorden": [
+    "18 jaar",
+    "leeftijdsgrens",
+    "drank",
+    "horeca",
+    "Alcoholwet"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Wat is strafbaar",
+     "artikelen": [
+      {
+       "wet": "BWBR0002458",
+       "nr": "20",
+       "toelichting": "Geen alcohol verstrekken zonder vast te stellen dat iemand 18 jaar of ouder is."
+      },
+      {
+       "wet": "BWBR0002458",
+       "nr": "45",
+       "toelichting": "Jongeren onder 18 mogen op openbare plaatsen geen alcohol aanwezig hebben."
+      }
+     ]
+    },
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0006297",
+       "nr": "2",
+       "toelichting": "Identiteitsbewijs vorderen om de leeftijd vast te stellen."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inbeslagneming",
+   "titel": "Inbeslagneming",
+   "samenvatting": "Welke voorwerpen in beslag genomen mogen worden, door wie en op welke plaatsen.",
+   "trefwoorden": [
+    "beslag",
+    "voorwerpen",
+    "doorzoeken",
+    "uitlevering"
+   ],
+   "onderdelen": [
+    {
+     "sectie": "Bevoegdheden",
+     "artikelen": [
+      {
+       "wet": "BWBR0001903",
+       "nr": "94",
+       "toelichting": "Welke voorwerpen vatbaar zijn voor inbeslagneming."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "95",
+       "toelichting": "Inbeslagneming bij staandehouding of aanhouding van een verdachte."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "96",
+       "toelichting": "Bij heterdaad of verdenking van een misdrijf uit art. 67: voorwerpen in beslag nemen en daarvoor elke plaats betreden."
+      },
+      {
+       "wet": "BWBR0001903",
+       "nr": "97",
+       "toelichting": "Doorzoeking van een woning ter inbeslagneming door de officier van justitie, bij dringende noodzaak en met machtiging van de rechter-commissaris."
+      },
+      {
+       "wet": "BWBR0008804",
+       "nr": "52",
+       "leden": [
+        "1"
+       ],
+       "toelichting": "Inbeslagneming van wapens en munitie."
+      },
+      {
+       "wet": "BWBR0001941",
+       "nr": "9",
+       "leden": [
+        "3"
+       ],
+       "toelichting": "Inbeslagneming van drugs."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

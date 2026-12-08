@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import db, scheduler, sync
+from . import db, scheduler, sync, themas
 from .bwb.parser import path_to_anchor, wetten_url
 from .config import BEKENDMAKINGEN_URL, REPO_URL, TZ, WET_INFO, settings, today
 
@@ -326,6 +326,36 @@ def api_regeling(bwb_id: str, datum: str | None = None, label: str | None = None
         }
     finally:
         conn.close()
+
+
+_themas_cache: dict = {}
+
+
+def themas_data() -> tuple[list[dict], dict[str, dict]]:
+    """Thema's met de geldende wettekst. Opnieuw opgebouwd na elke sync of datumwissel."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT max(id) FROM sync_runs WHERE finished IS NOT NULL").fetchone()
+    finally:
+        conn.close()
+    key = (row[0], today().isoformat(), themas.FILE.stat().st_mtime)
+    if _themas_cache.get("key") != key:
+        _themas_cache["data"] = themas.build(themas.load(), lambda b: api_regeling(b))
+        _themas_cache["key"] = key
+    return _themas_cache["data"]
+
+
+@app.get("/api/themas")
+def api_themas():
+    return themas_data()[0]
+
+
+@app.get("/api/thema/{tid}")
+def api_thema(tid: str):
+    t = themas_data()[1].get(tid)
+    if not t:
+        raise HTTPException(404, "Thema niet gevonden")
+    return t
 
 
 @app.get("/api/regeling/{bwb_id}/historie")

@@ -7,6 +7,7 @@ Structuur van de uitvoer:
     data/r/{bwb}/v/{label}.json.gz  volledige tekst + structuur van één versie
     data/r/{bwb}/h/{n}.json.gz      historie per artikel (gededupliceerd), verdeeld over shards
     data/r/{bwb}/zoek.json.gz       zoektekst van de geldende versie
+    data/themas.json                thema-overzicht; data/t/{id}.json.gz één thema met wettekst
 
 Bestanden zijn gzip-gecomprimeerd (site < 1 GB); de browser pakt ze uit.
 De tekst is exact dezelfde als in de API: de export gebruikt dezelfde functies.
@@ -21,7 +22,7 @@ import shutil
 import zlib
 from pathlib import Path
 
-from . import api, db
+from . import api, db, themas
 from .config import now_iso, settings, today
 
 log = logging.getLogger("static")
@@ -140,6 +141,15 @@ def build(out: Path, conn=None) -> dict:
                 "versie": cur["label"], "geldig_van": cur["geldig_van"], "geldig_tot": cur["geldig_tot"],
                 "items": [dict(r) for r in rows]}, gz=True)
         stats["regelingen"] += 1
+
+    overzicht, volledig = themas.build(themas.load(), lambda b: api.api_regeling(b))
+    _dump(out / "data" / "themas.json", overzicht, gz=False)
+    for tid, t in volledig.items():
+        stats["bytes"] += _dump(out / "data" / "t" / f"{tid}.json.gz", t, gz=True)
+    problemen = [f"{t['titel']}: {p}" for t in overzicht for p in t["problemen"]]
+    for p in problemen:
+        log.warning("Thema: %s", p)
+    stats["themas"] = len(overzicht)
 
     status = api.status_payload(conn)
     status["bezig"] = None
