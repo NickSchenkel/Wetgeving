@@ -1,0 +1,6 @@
+data/
+site/
+__pycache__/
+.pytest_cache/
+.env
+mijn-link.txt

@@ -1,0 +1,12 @@
+services:
+  wetgeving:
+    build: .
+    restart: unless-stopped        # start mee met Docker Desktop
+    ports:
+      - "127.0.0.1:8000:8000"      # alleen op deze pc; Tailscale maakt de link voor je andere apparaten
+    env_file: .env
+    volumes:
+      - wetgeving-data:/data       # Docker-volume, niet in een OneDrive-map (SQLite verdraagt geen sync)
+
+volumes:
+  wetgeving-data:

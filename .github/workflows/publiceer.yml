@@ -1,0 +1,90 @@
+# Elke nacht: wetten bijwerken uit het BWB, controleren en publiceren op GitHub Pages.
+# Mislukt de update, dan blijft de vorige versie online en stuurt GitHub je een e-mail.
+name: Wetgeving bijwerken en publiceren
+
+on:
+  schedule:
+    - cron: "23 3 * * *"        # dagelijks rond 04:23 (winter) / 05:23 (zomer) Nederlandse tijd
+  workflow_dispatch:            # handmatig: tabblad Actions → Run workflow
+  push:
+    branches: [main]
+    paths-ignore: ["status/**", "**.md"]
+
+permissions:
+  contents: write               # dagelijkse statuscommit (houdt de planning actief)
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publiceer
+  cancel-in-progress: false
+
+jobs:
+  publiceer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DATA_DIR: ${{ github.workspace }}/data
+      RUN_SCHEDULER: "0"
+      USER_AGENT: "wetgeving-app/1.0 (zelf-gehoste BWB-viewer; https://github.com/${{ github.repository }})"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Database van vorige run terughalen
+        uses: actions/cache/restore@v6
+        with:
+          path: data
+          key: bwb-data-${{ github.run_id }}
+          restore-keys: bwb-data-
+
+      - name: Synchroniseren met het BWB en controleren
+        run: python -m app.cli daily
+
+      - name: Database bewaren voor de volgende run
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: data
+          key: bwb-data-${{ github.run_id }}
+
+      - name: Statische site bouwen
+        run: python -m app.cli build-static --out site
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Status vastleggen (houdt de dagelijkse planning actief)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p status
+          python - <<'PY'
+          import json
+          m = json.load(open("site/data/meta.json", encoding="utf-8"))
+          s = m["status"]; last = s.get("laatste_geslaagde_sync") or {}
+          json.dump({"gepubliceerd": m["gebouwd"], "laatste_sync": last.get("finished"),
+                     "resultaat": last.get("status"), "aantallen": s.get("aantallen"),
+                     "waarschuwingen": s.get("waarschuwingen")},
+                    open("status/laatste-update.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/laatste-update.json
+          git commit -m "Status $(date -u +%F)" || exit 0
+          git push

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><toestand xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bwb-ng-vast-deel="http://wetten.overheid.nl/id/BWBR0052939/2026-07-30/0" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/BWB-toestand/2016-1/xsd/toestand_2016-1.xsd" bwb-id="BWBR0052939" inwerkingtreding="2026-07-30"><bwb-inputbestand/><bwb-wijzigingen/><redactionele-correcties/><wetgeving dtdversie="2.0" soort="ministeriele-regeling" stam-id="17935583" versie-id="31730922" id="C45386461" label-id="17831164" inwerkingtredingsdatum="2026-07-30">
+  <intitule bwb-ng-variabel-deel="/Intitule" stam-id="17935613" versie-id="31730832" id="C45386551" label-id="17831074" inwerking="2026-07-30" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">Besluit van de Staatssecretaris van Landbouw, Visserij, Voedselzekerheid en Natuur 28 juli 2026, nr. 107844428, houdende tijdelijke vrijstelling op grond van artikel 38 van de Wet gewasbeschermingsmiddelen en biociden voor de bestrijding van Scirtothrips dorsalis en Scirtothrips aurantii in de bedekte niet-grondgebonden teelt van boomkwekerijgewassen (Tijdelijke vrijstelling voor de bestrijding van Scirtothrips dorsalis en Scirtothrips aurantii in de bedekte niet-grondgebonden teelt van boomkwekerijgewassen, 2026)</intitule>
+  <citeertitel bwb-ng-variabel-deel="/Citeertitel" status="officieel" stam-id="17935623" versie-id="31730842" id="C45386541" label-id="17831084" inwerking="2026-07-30" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04">Tijdelijke vrijstelling voor de bestrijding van het quarantaineorganisme Scirtothrips dorsalis en Scirtothrips aurantii in de bedekte niet-grondgebonden teelt van boomkwekerijgewassen, 2026</citeertitel>
+  <regeling>
+    <aanhef bwb-ng-variabel-deel="/Aanhef" stam-id="17935633" versie-id="31730852" id="C45386531" label-id="17831094" inwerking="2026-07-30" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <wie>De Staatssecretaris van Landbouw, Visserij, Voedselzekerheid en Natuur,</wie>
+  <considerans>
+    <considerans.al>handelende in overeenstemming met de Minister van Infrastructuur en Waterstaat;</considerans.al>
+    <considerans.al bevat="grondslag">Gelet op <extref doc="jci1.3:c:BWBR0021670&amp;artikel=38" label-id="9015674" verwijzing-id="3458875" bwb-id="BWBR0021670">artikel 38 van de Wet gewasbeschermingsmiddelen en biociden</extref> en artikel 53 van de <extref doc="32009R1107" label="verordening" reeks="Celex">Verordening (EG) nr. 1107/2009</extref> van het Europese Parlement en de Raad van 21 oktober 2009 betreffende het op de markt brengen van gewasbeschermingsmiddelen en tot intrekking van de <extref doc="31979L0117" label="richtlijn" reeks="Celex">Richtlijnen nr. 79/117/EEG</extref> en <extref doc="31991L0414" label="richtlijn" reeks="Celex">91/414/EEG</extref> van de Raad (PbEU 2009, L 309);</considerans.al>
+  </considerans>
+  <afkondiging>
+    <al>BESLUIT:</al>
+  </afkondiging>
+</aanhef>
+    <regeling-tekst>
+      <artikel bwb-ng-variabel-deel="/Artikel1" stam-id="17935643" versie-id="31730862" id="C45386521" label-id="17831104" inwerking="2026-07-30" label="Artikel 1" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">1</nr>
+  </kop>
+  <al>Tijdelijke vrijstelling als bedoeld in <extref doc="jci1.3:c:BWBR0021670&amp;artikel=38" label-id="9015674" verwijzing-id="3458878" bwb-id="BWBR0021670">artikel 38 van de Wet gewasbeschermingsmiddelen en biociden</extref> en artikel 53 van <extref doc="32009R1107" label="verordening" reeks="Celex">Verordening (EG) nr. 1107/2009</extref> wordt verleend voor het gebruik van Gazelle voor de bestrijding van de quarantaineorganisme <nadruk type="cur">Scirtothrips dorsalis</nadruk>en <nadruk type="cur">Scirtothrips auranti</nadruk> in de bedekte niet-grondgebonden teelt van boomkwekerijgewassen.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stcrt" urlidentifier="stcrt-2026-28102"><publicatiejaar>2026</publicatiejaar><publicatienr>28102</publicatienr><uitgiftedatum isodatum="2026-08-04">04-08-2026</uitgiftedatum><ondertekeningsdatum isodatum="2026-07-28">28-07-2026</ondertekeningsdatum><kenmerk>107844428</kenmerk></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stcrt" urlidentifier="stcrt-2026-28102"><publicatiejaar>2026</publicatiejaar><publicatienr>28102</publicatienr><uitgiftedatum isodatum="2026-08-04">04-08-2026</uitgiftedatum><ondertekeningsdatum isodatum="2026-07-28">28-07-2026</ondertekeningsdatum><kenmerk>107844428</kenmerk></publicatie><inwerkingtreding.datum isodatum="2026-07-30">30-07-2026</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0052939&amp;artikel=1&amp;g=2026-07-30" onderdeel="artikel=1" korte-verwijzing="1.0:c:BWBR0052939&amp;artikel=1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0052939&amp;artikel=1&amp;z=2026-07-30&amp;g=2026-07-30" onderdeel="artikel=1" korte-verwijzing="jci1.3:c:BWBR0052939&amp;artikel=1"/></jcis></meta-data></artikel>
+      <artikel bwb-ng-variabel-deel="/Artikel2" stam-id="17935653" versie-id="31730872" id="C45386511" label-id="17831114" inwerking="2026-07-30" label="Artikel 2" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">2</nr>
+  </kop>
+  <al>Aan de vrijstelling bedoeld in <intref doc="jci1.3:c:BWBR0052939&amp;artikel=1&amp;z=2026-07-30&amp;g=2026-07-30" label-id="17831104" verwijzing-id="3458876" bwb-id="BWBR0052939" bwb-ng-variabel-deel="/Artikel1">artikel 1</intref> zijn de in de <intref doc="" label-id="17831154" verwijzing-id="3458877" bwb-id="BWBR0052939" bwb-ng-variabel-deel="/Bijlage">bijlage</intref> bij dit besluit opgenomen voorschriften en beperkingen verbonden.</al>
+<meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0052939&amp;artikel=2&amp;z=2026-07-30&amp;g=2026-07-30" onderdeel="artikel=2" korte-verwijzing="jci1.3:c:BWBR0052939&amp;artikel=2"/></jcis></meta-data></artikel>
+      <artikel bwb-ng-variabel-deel="/Artikel3" stam-id="17935663" versie-id="31730882" id="C45386501" label-id="17831124" inwerking="2026-07-30" label="Artikel 3" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3</nr>
+  </kop>
+  <al>Dit besluit wordt bekendgemaakt op <extref doc="http://www.rijksoverheid.nl/">open.overheid.nl</extref> en treedt onmiddellijk na haar bekendmaking op het internet op 30 juli 2026 in werking en vervalt na 120 dagen.</al>
+<meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0052939&amp;artikel=3&amp;z=2026-07-30&amp;g=2026-07-30" onderdeel="artikel=3" korte-verwijzing="jci1.3:c:BWBR0052939&amp;artikel=3"/></jcis></meta-data></artikel>
+      <artikel bwb-ng-variabel-deel="/Artikel4" stam-id="17935673" versie-id="31730892" id="C45386491" label-id="17831134" inwerking="2026-07-30" label="Artikel 4" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">4</nr>
+  </kop>
+  <al>Dit besluit wordt aangehaald als: Tijdelijke vrijstelling voor de bestrijding van het quarantaineorganisme <nadruk type="cur">Scirtothrips dorsalis</nadruk> en <nadruk type="cur">Scirtothrips aurantii</nadruk> in de bedekte niet-grondgebonden teelt van boomkwekerijgewassen, 2026.</al>
+<meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0052939&amp;artikel=4&amp;z=2026-07-30&amp;g=2026-07-30" onderdeel="artikel=4" korte-verwijzing="jci1.3:c:BWBR0052939&amp;artikel=4"/></jcis></meta-data></artikel>
+    </regeling-tekst>
+    <regeling-sluiting bwb-ng-variabel-deel="/SlotformulierEnOndertekening" stam-id="17935683" versie-id="31730902" id="C45386481" label-id="17831144" inwerking="2026-07-30" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <slotformulering>
+    <al>Dit besluit zal met de toelichting in de Staatscourant worden geplaatst.</al>
+  </slotformulering>
+  <ondertekening>
+    <functie>De Staatssecretaris van Landbouw, Visserij, Voedselzekerheid en Natuur,</functie>
+    <deze>namens deze,</deze>
+    <naam>
+      <voornaam>F.</voornaam>
+      <achternaam>Wolf</achternaam>
+    </naam>
+    <functie>Directeur Plantaardige Agroketens en Voedselkwaliteit</functie>
+  </ondertekening>
+</regeling-sluiting>
+    <bijlage bwb-ng-variabel-deel="/Bijlage" stam-id="17935693" versie-id="31730912" id="C45386471" label-id="17831154" inwerking="2026-07-30" label="Bijlage" bron="Stcrt.2026-28102" effect="nieuwe-regeling" ondertekening_bron="2026-07-28" publicatie_bron="2026-08-04" publicatie_iwt="2026-08-04" status="goed">
+  <kop>
+    <label>Bijlage</label>
+    <titel status="officieel">Wettelijk Gebruiksvoorschrift Gazelle (12809 N)</titel>
+  </kop>
+  <divisie bwb-ng-variabel-deel="/Bijlage/Divisie_1" opmaak="default">
+    <kop>
+      <titel status="officieel">Wettelijk Gebruiksvoorschrift</titel>
+    </kop>
+    <al>Het middel is uitsluitend toegestaan als door of namens de Staatssecretaris van Landbouw, Visserij, Voedselzekerheid en Natuur maatregelen zijn opgelegd, ter bestrijding van <nadruk type="cur">Scirtothrips dorsalis</nadruk> en <nadruk type="cur">Scirtothrips aurantii</nadruk> voor het professionele gebruik door middel van een gewasbehandeling in het volgende toepassingsgebied (volgens Definitielijsttoepassingsgebieden versie 2.2, Ctgb juni 2019) onder de hierna vermelde toepassingsvoorwaarden.</al>
+    <table colsep="1" frame="all" pgwide="1" rowsep="1" tabstyle="zebra1">
+      <tgroup align="left" char="" charoff="50" cols="7" tgroupstyle="zebra1">
+        <colspec colname="col1" colnum="1" colwidth="102*"/>
+        <colspec colname="col2" colnum="2" colwidth="82*"/>
+        <colspec colname="col3" colnum="3" colwidth="70*"/>
+        <colspec colname="col4" colnum="4" colwidth="65*"/>
+        <colspec colname="col5" colnum="5" colwidth="65*"/>
+        <colspec colname="col6" colnum="6" colwidth="65*"/>
+        <colspec colname="col7" colnum="7" colwidth="73*"/>
+        <thead valign="bottom">
+          <row rowsep="1">
+            <entry align="left" colname="col1" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Toepassingsgebied</al>
+            </entry>
+            <entry align="left" colname="col2" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Type toepassing</al>
+            </entry>
+            <entry align="left" colname="col3" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Te bestrijden organisme</al>
+            </entry>
+            <entry align="left" colname="col4" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Dosering (middel) per toepassing</al>
+            </entry>
+            <entry align="left" colname="col5" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Maximale dosering (middel) per toepassing</al>
+            </entry>
+            <entry align="left" colname="col6" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Maximaal aantal toepassingen per 12 maanden</al>
+            </entry>
+            <entry align="left" colname="col7" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Minimum interval tussen toepassingen in dagen</al>
+            </entry>
+          </row>
+        </thead>
+        <tbody valign="top">
+          <row rowsep="1">
+            <entry align="left" colname="col1" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Boomkwekerijgewassen (bedekte niet-grondgebonden teelt)</al>
+            </entry>
+            <entry align="left" colname="col2" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>Gewasbehandeling</al>
+            </entry>
+            <entry align="left" colname="col3" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>
+                <nadruk type="cur">Scirtothrips dorsalis</nadruk>
+              </al>
+              <al>
+                <nadruk type="cur">Scirtothrips aurantii</nadruk>
+              </al>
+            </entry>
+            <entry align="left" colname="col4" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>0,05% (50 gr/100 L)</al>
+            </entry>
+            <entry align="left" colname="col5" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>462 g/ha</al>
+            </entry>
+            <entry align="left" colname="col6" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>2</al>
+            </entry>
+            <entry align="left" colname="col7" colsep="1" morerows="0" rotate="0" valign="top">
+              <al>7</al>
+            </entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </table>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/Bijlage/Divisie_2" opmaak="default">
+    <kop>
+      <titel status="officieel">Toepassingsvoorwaarden</titel>
+    </kop>
+    <al>
+      <nadruk type="cur">Draag geschikte handschoenen bij werkzaamheden aan behandeld gewas</nadruk>
+    </al>
+    <al>
+      <nadruk type="cur">Om de bijen te beschermen mag u dit product niet gebruiken in tankmix met fungiciden uit de groep ergosterol-biosyntheseblokkers (FRAC code 3 fungicide) op in bloei staande gewassen of op niet-bloeiende gewassen die actief bezocht worden door bijen</nadruk>.</al>
+    <al>
+      <nadruk type="cur">Let op: dit middel kan schadelijk zijn voor natuurlijke vijanden. Raadpleeg deskundigen (uw leverancier van natuurlijke vijanden, de producent van dit middel, uw adviseur) over het gebruik van dit middel in combinatie met het gebruik van natuurlijke vijanden</nadruk>
+    </al>
+  </divisie>
+</bijlage>
+  </regeling>
+<meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0052939&amp;z=2026-07-30&amp;g=2026-07-30" onderdeel="wetgeving" korte-verwijzing="jci1.3:c:BWBR0052939"/></jcis></meta-data></wetgeving></toestand>

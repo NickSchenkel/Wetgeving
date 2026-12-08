@@ -1,0 +1,995 @@
+"use strict";
+// Wetgeving — frontend zonder build-stap.
+// Routes: #/ (home, ?q=)   #/r/BWB…?label=|datum=&pad=|art=   #/r/BWB…/historie?pad=   #/status
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const main = $("#main");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nl = (iso) => {
+  if (!iso) return "";
+  if (iso.startsWith("9999")) return "heden";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}-${m}-${y}`;
+};
+const periode = (van, tot) => (!tot || tot.startsWith("9999") ? `vanaf ${nl(van)}` : `${nl(van)} t/m ${nl(tot)}`);
+const nlTime = (iso) => (iso ? `${nl(iso)} ${iso.slice(11, 16)}` : "—");
+const STAAT = { geldend: "Geldend", historisch: "Historisch", toekomstig: "Toekomstig" };
+const HIDDEN = new Set(["intitule", "citeertitel"]);
+const UNIT_NAME = { aanhef: "Aanhef", wetsluiting: "Slotformulier", "regeling-sluiting": "Slotformulier", bijlage: "Bijlage", "officiele-inhoudsopgave": "Inhoudsopgave" };
+const ICON_SEARCH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const ICON_CHEV = `<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>`;
+const ICON_CLOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+const ICON_LIST = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`;
+const today = () => statusCache?.vandaag || new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
+
+async function api(path) {
+  if (ST) return staticApi(path);
+  const r = await fetch(path, { headers: { Accept: "application/json" } });
+  if (!r.ok) {
+    let msg = `Fout ${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+// ================================================================== statische modus
+// Op GitHub/Cloudflare Pages is er geen server: dezelfde /api/-aanvragen worden hier
+// beantwoord uit vooraf gebouwde bestanden (zie app/static_build.py).
+const ST = window.WG_STATIC || null;
+const todayISO = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
+const staatOf = (van, tot, t = todayISO()) => (van > t ? "toekomstig" : tot < t ? "historisch" : "geldend");
+const withStaat = (v) => (v ? { ...v, staat: staatOf(v.geldig_van, v.geldig_tot) } : v);
+const sCache = new Map();
+
+async function sFetch(rel, { fresh = false, keep = true } = {}) {
+  const url = ST.base + rel + (fresh ? `?t=${Date.now()}` : `?b=${encodeURIComponent(ST.build)}`);
+  if (!fresh && sCache.has(url)) return sCache.get(url);
+  const p = (async () => {
+    const r = await fetch(url, { cache: fresh ? "no-store" : "default" });
+    if (!r.ok) throw new Error(r.status === 404 ? "Niet gevonden" : `Fout ${r.status}`);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const text = buf[0] === 0x1f && buf[1] === 0x8b
+      ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+      : new TextDecoder().decode(buf);
+    return JSON.parse(text);
+  })();
+  if (!fresh && keep) { sCache.set(url, p); p.catch(() => sCache.delete(url)); }
+  return p;
+}
+let sMetaP = null;
+function sMeta(fresh = false) {
+  if (fresh || !sMetaP) sMetaP = sFetch("meta.json", { fresh: true }).catch((e) => { sMetaP = null; throw e; });
+  return sMetaP;
+}
+const sVersies = (bwb) => sFetch(`r/${bwb}/versies.json`);
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(str) {
+  const bytes = new TextEncoder().encode(str); let c = 0xffffffff;
+  for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+const wettenUrl = (bwb, label, path, jci) => {
+  if (jci) return `https://wetten.overheid.nl/${jci}`;
+  const [d, n] = label.split("_");
+  return `https://wetten.overheid.nl/${bwb}/${d}/${n}${path && !path.includes("#") ? path : ""}`;
+};
+
+function pickVersion(vs, d) {
+  return vs.filter((v) => v.actueel && !v.deleted && v.status === "ok" && v.geldig_van <= d && v.geldig_tot >= d)
+    .sort((a, b) => b.geldig_van.localeCompare(a.geldig_van))[0] || null;
+}
+async function sRegeling(bwb, label, datum) {
+  const vs = await sVersies(bwb);
+  if (!label) {
+    const v = pickVersion(vs, datum || todayISO());
+    if (!v) {
+      const w = (await sMeta()).regelingen.find((x) => x.bwb_id === bwb) || { bwb_id: bwb };
+      return { regeling: { bwb_id: bwb, citeertitel: w.naam, afkorting: w.afkorting }, versie: null, nodes: [],
+               melding: `Geen geldende versie op ${nl(datum || todayISO())}.` };
+    }
+    label = v.label;
+  }
+  const r = await sFetch(`r/${bwb}/v/${label}.json.gz`, { keep: false });
+  r.versie = withStaat(r.versie);
+  r.toekomstige_versie = withStaat(r.toekomstige_versie);
+  if (r.toekomstige_versie && r.toekomstige_versie.staat !== "toekomstig") { r.toekomstige_versie = null; r.toekomstig_nieuw = []; r.nodes.forEach((n) => (n.toekomst = null)); }
+  return r;
+}
+async function sHistorie(bwb, pad) {
+  const w = (await sMeta()).regelingen.find((x) => x.bwb_id === bwb);
+  const k = w?.hist_shards || 1;
+  const sh = await sFetch(`r/${bwb}/h/${crc32(pad) % k}.json.gz`);
+  return { pad, perioden: (sh[pad] || []).map((p) => ({ ...p, staat: staatOf(p.geldig_van, p.geldig_tot) })) };
+}
+async function sResolve(jci) {
+  const m = jci.match(/c:(BWB[RV]\d{7})/);
+  if (!m) throw new Error("Geen BWB-id in verwijzing");
+  const bwb = m[1];
+  const params = Object.fromEntries(jci.split("&").slice(1).map((x) => x.split("=")));
+  const w = (await sMeta()).regelingen.find((x) => x.bwb_id === bwb && x.aanwezig);
+  if (!w) return { bwb_id: bwb, pad: null, aanwezig: false };
+  if (!params.artikel) return { bwb_id: bwb, pad: null, aanwezig: true };
+  const r = await sRegeling(bwb, null, params.g);
+  let paths = (r.nodes || []).filter((n) => n.type === "artikel" && n.nr === params.artikel).map((n) => n.path);
+  for (const key of ["boek", "hoofdstuk", "titeldeel", "afdeling", "paragraaf"]) {
+    if (params[key] && paths.length > 1) {
+      const f = paths.filter((p) => p.includes(key.charAt(0).toUpperCase() + key.slice(1) + params[key]));
+      if (f.length) paths = f;
+    }
+  }
+  return { bwb_id: bwb, pad: paths[0] || null, aanwezig: true };
+}
+
+// --- zoeken in de browser
+const fold = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => c.normalize("NFD")[0]).toLowerCase();
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function parseQuery(q) {
+  const terms = [], re = /"([^"]+)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(q))) {
+    if (m[1]) { const t = fold(m[1]).trim().replace(/\s+/g, " "); if (t) terms.push({ t, phrase: true }); }
+    else {
+      const prefix = m[2].endsWith("*");
+      const t = fold(m[2].replace(/\*+$/, "")).replace(/[^\p{L}\p{N}\-.:/]/gu, "");
+      if (t) terms.push({ t, prefix });
+    }
+  }
+  return terms.map((x) => ({ ...x, re: new RegExp(`(?<![\\p{L}\\p{N}])${x.t.split(" ").map(reEsc).join("\\s+")}${x.prefix ? "" : "(?![\\p{L}\\p{N}])"}`, "gu") }));
+}
+function snippet(text, terms) {
+  const flat = text.replace(/\s+/g, " "), low = fold(flat);
+  let first = -1;
+  for (const t of terms) { t.re.lastIndex = 0; const m = t.re.exec(low); if (m && (first < 0 || m.index < first)) first = m.index; }
+  let a = Math.max(0, first - 90), b = Math.min(flat.length, Math.max(first, 0) + 170);
+  if (a > 0) { const sp = flat.indexOf(" ", a); if (sp > 0 && sp < first) a = sp + 1; }
+  if (b < flat.length) { const sp = flat.lastIndexOf(" ", b); if (sp > first) b = sp; }
+  const win = flat.slice(a, b), wl = low.slice(a, b), marks = [];
+  for (const t of terms) { t.re.lastIndex = 0; let m; while ((m = t.re.exec(wl))) { marks.push([m.index, m.index + m[0].length]); if (!m[0].length) t.re.lastIndex++; } }
+  marks.sort((x, y) => x[0] - y[0]);
+  let out = "", pos = 0;
+  for (const [x, y] of marks) { if (x < pos) continue; out += win.slice(pos, x) + "[[" + win.slice(x, y) + "]]"; pos = y; }
+  out += win.slice(pos);
+  return (a > 0 ? "… " : "") + out + (b < flat.length ? " …" : "");
+}
+const htmlPlain = new Map();
+function plainOf(html) {
+  const d = new DOMParser().parseFromString(html.replace(/</g, " <"), "text/html");
+  return d.body.textContent.replace(/\s+/g, " ").trim();
+}
+async function searchItems(bwb, datum) {
+  const t = todayISO();
+  if (!datum || datum === t) {
+    try { const z = await sFetch(`r/${bwb}/zoek.json.gz`); return z.items.map((i) => ({ ...i, versie: z.versie, geldig_van: z.geldig_van, geldig_tot: z.geldig_tot })); }
+    catch (_) { /* geen zoekpakket: val terug op de versie zelf */ }
+  }
+  const r = await sRegeling(bwb, null, datum || t);
+  if (!r.versie) return [];
+  const key = `${bwb}|${r.versie.label}`;
+  if (!htmlPlain.has(key)) htmlPlain.set(key, r.nodes.map((n) => ({ ...n, html: undefined, plain: plainOf(n.html || "") })));
+  return htmlPlain.get(key).map((i) => ({ ...i, versie: r.versie.label, geldig_van: r.versie.geldig_van, geldig_tot: r.versie.geldig_tot }));
+}
+async function sZoek(params) {
+  const q = (params.get("q") || "").trim(), datum = params.get("datum") || "", regeling = params.get("regeling");
+  const vervallen = params.get("vervallen") === "true", limit = +(params.get("limit") || 30), offset = +(params.get("offset") || 0);
+  const meta = await sMeta();
+  const regs = !regeling && offset === 0 && q.length >= 2
+    ? meta.regelingen.filter((w) => w.aanwezig && (`${w.naam} ${w.afkorting || ""}`.toLowerCase().includes(q.toLowerCase()) || w.bwb_id === q)).slice(0, 8)
+        .map((w) => ({ bwb_id: w.bwb_id, titel: w.naam, citeertitel: w.naam, soort: w.soort, datum_intrekking: w.datum_intrekking }))
+    : [];
+  const terms = parseQuery(q);
+  const peil = datum || todayISO();
+  if (!terms.length) return { regelingen: regs, resultaten: [], peildatum: peil };
+  const targets = regeling ? [regeling] : meta.regelingen.filter((w) => w.aanwezig).map((w) => w.bwb_id);
+  const packs = await Promise.all(targets.map((b) => searchItems(b, datum).then((items) => [b, items], () => [b, []])));
+  const hits = [];
+  for (const [bwb, items] of packs) {
+    const w = meta.regelingen.find((x) => x.bwb_id === bwb) || {};
+    items.forEach((it, ord) => {
+      if (!it.plain || HIDDEN.has(it.type) || (!vervallen && it.status === "vervallen")) return;
+      const low = fold(it.plain);
+      let score = 0;
+      for (const t of terms) {
+        t.re.lastIndex = 0;
+        let c = 0; while (t.re.exec(low) && c < 20) c++;
+        if (!c) return;
+        score += c + (it.kop && fold(it.kop).includes(t.t) ? 5 : 0);
+      }
+      hits.push({ score, prio: w.prioriteit ?? 99, ord, it, bwb, w });
+    });
+  }
+  hits.sort((a, b) => b.score - a.score || a.prio - b.prio || a.ord - b.ord);
+  const page = hits.slice(offset, offset + limit).map(({ it, bwb, w }) => ({
+    path: it.path, kind: it.kind, type: it.type, label: it.label, kop: it.kop, nr: it.nr, status: it.status,
+    inwerking: it.inwerking, jci: it.jci, bwb_id: bwb, versie: it.versie, geldig_van: it.geldig_van, geldig_tot: it.geldig_tot,
+    regeling_titel: w.naam, soort: w.soort, fragment: snippet(it.plain, terms), anchor: it.path.replace(/^\//, "").replace(/\//g, "_"),
+    wetten_url: wettenUrl(bwb, it.versie, it.path, it.jci),
+  }));
+  return { regelingen: regs, resultaten: page, meer: hits.length > offset + limit, peildatum: peil };
+}
+
+async function sStatus() {
+  const meta = await sMeta(true);
+  const s = { ...meta.status, vandaag: todayISO(), bezig: null, volgende_sync: null, statisch: true, gebouwd: meta.gebouwd };
+  s.waarschuwingen = (s.waarschuwingen || []).filter((w) => !w.text.startsWith("Gegevens mogelijk verouderd"));
+  const age = (Date.now() - Date.parse(meta.gebouwd)) / 36e5;
+  if (age > (meta.stale_after_hours || 30)) {
+    s.waarschuwingen.unshift({ level: "error", text: `Niet bijgewerkt sinds ${nlTime(meta.gebouwd)}. De nachtelijke update op GitHub is mogelijk mislukt.` });
+  }
+  return s;
+}
+
+async function staticApi(path) {
+  const [p, q] = path.split("?");
+  const params = new URLSearchParams(q || "");
+  let m;
+  if (p === "/api/status") return sStatus();
+  if (p === "/api/regelingen") return (await sMeta()).regelingen;
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})\/versies$/))) return (await sVersies(m[1])).map(withStaat);
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})\/historie$/))) return sHistorie(m[1], params.get("pad"));
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})$/))) return sRegeling(m[1], params.get("label"), params.get("datum"));
+  if (p === "/api/zoek") return sZoek(params);
+  if (p === "/api/resolve") return sResolve(params.get("jci"));
+  throw new Error("Niet beschikbaar in deze versie van de app");
+}
+
+function parseHash() {
+  const raw = location.hash.slice(1) || "/";
+  const [path, qs] = raw.split("?");
+  return { parts: path.split("/").filter(Boolean), params: new URLSearchParams(qs || "") };
+}
+function qs(params) {
+  return new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString();
+}
+function go(path, params) { const q = params ? qs(params) : ""; location.hash = path + (q ? "?" + q : ""); }
+function setHashQuiet(path, params) { const q = qs(params); history.replaceState(null, "", "#" + path + (q ? "?" + q : "")); }
+const badge = (cls, text) => `<span class="badge ${cls}">${esc(text)}</span>`;
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// Geen pop-ups: meldingen verschijnen alleen waar je al kijkt (in de zoeklijst of op de knop zelf)
+function note(text) {
+  const drop = $("#drop");
+  if (drop) { drop.innerHTML = `<div class="note">${esc(text)}</div>`; drop.hidden = false; }
+}
+function setCrumb(html) { $("#crumb").innerHTML = html || ""; }
+const fragment = (s) => esc(s).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
+
+// ------------------------------------------------------------------ status
+let statusCache = null, statusTimer = null, wasBusy = false;
+async function loadStatus() {
+  clearTimeout(statusTimer);
+  const pill = $("#statuspill");
+  try { statusCache = await api("/api/status"); } catch (e) {
+    pill.className = "statuspill error"; pill.innerHTML = `<i aria-hidden="true"></i>Offline`; pill.title = "Server niet bereikbaar";
+    statusTimer = setTimeout(loadStatus, 30000);
+    return;
+  }
+  const s = statusCache, w = s.waarschuwingen;
+  if (s.bezig) {
+    const p = s.bezig.totaal ? ` ${s.bezig.klaar}/${s.bezig.totaal}` : "";
+    pill.className = "statuspill busy";
+    pill.innerHTML = `<i aria-hidden="true"></i>Bijwerken${p}`;
+    pill.title = `Wetten worden opgehaald sinds ${nlTime(s.bezig.gestart)}`;
+  } else {
+    const lvl = w.some((x) => x.level === "error") ? "error" : w.some((x) => x.level === "warning") ? "warning" : "ok";
+    pill.className = `statuspill ${lvl}`;
+    pill.innerHTML = `<i aria-hidden="true"></i>${lvl === "ok" ? "Up-to-date" : lvl === "warning" ? "Let op" : "Probleem"}`;
+    pill.title = s.laatste_geslaagde_sync ? `Bijgewerkt ${nlTime(s.laatste_geslaagde_sync.finished)}` : "Nog niet bijgewerkt";
+  }
+  if (wasBusy && !s.bezig) regCache.clear();
+  if ((wasBusy && !s.bezig) || (s.bezig && $("#grid"))) onSyncDone();
+  wasBusy = !!s.bezig;
+  statusTimer = setTimeout(loadStatus, s.bezig ? 4000 : 5 * 60 * 1000);
+}
+let onSyncDone = () => {};
+
+// ------------------------------------------------------------------ recente wetboeken (tabbladen)
+// Bewaard in deze browser (localStorage); werkt per apparaat.
+const RECENT_KEY = "wetgeving.recent.v1", RECENT_MAX = 6;
+function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (_) { return []; } }
+function saveRecent(list) { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (_) {} }
+function touchRecent(entry) {
+  let list = loadRecent();
+  const i = list.findIndex((x) => x.bwb === entry.bwb);
+  if (i >= 0) list[i] = { ...list[i], ...entry, t: Date.now() };
+  else {
+    list.push({ ...entry, t: Date.now() });
+    if (list.length > RECENT_MAX) list.splice(list.indexOf(list.reduce((a, b) => (a.t < b.t ? a : b))), 1);
+  }
+  saveRecent(list);
+  renderTabs();
+}
+function closeRecent(bwb) { saveRecent(loadRecent().filter((x) => x.bwb !== bwb)); renderTabs(); }
+const recentHref = (x) => `#/r/${x.bwb}?${qs({ label: x.label, pad: x.pad })}`;
+const recentSub = (x) => (x.nr ? `art. ${x.nr}` : x.plek || "");
+let currentBwb = null;
+function renderTabs() {
+  const list = loadRecent();
+  const el = $("#tabs");
+  el.innerHTML = list.map((x) => `<div class="tab${x.bwb === currentBwb ? " active" : ""}" data-bwb="${esc(x.bwb)}">
+      <a href="${recentHref(x)}" title="${esc(x.naam)}${recentSub(x) ? ", " + esc(recentSub(x)) : ""}"><b>${esc(x.afk || x.naam)}</b>${recentSub(x) ? `<span>${esc(recentSub(x))}</span>` : ""}</a>
+      <button class="tab-x" type="button" aria-label="Sluit ${esc(x.afk || x.naam)}" data-close="${esc(x.bwb)}">×</button></div>`).join("");
+  el.hidden = !list.length;
+  const act = el.querySelector(".tab.active");
+  if (act) act.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+$("#tabs").addEventListener("click", (e) => {
+  const x = e.target.closest("[data-close]");
+  if (!x) return;
+  e.preventDefault();
+  const wasCurrent = x.dataset.close === currentBwb;
+  closeRecent(x.dataset.close);
+  if (wasCurrent) { const rest = loadRecent(); location.hash = rest.length ? recentHref(rest[rest.length - 1]) : "#/"; }
+});
+
+// Laatst geopende wetboeken in het geheugen: wisselen tussen tabbladen is dan direct
+const regCache = new Map();
+async function getRegeling(bwb, q) {
+  const key = `${bwb}?${q}`;
+  if (regCache.has(key)) { const v = regCache.get(key); regCache.delete(key); regCache.set(key, v); return v; }
+  const r = await api(`/api/regeling/${bwb}?${q}`);
+  regCache.set(key, r);
+  while (regCache.size > 4) regCache.delete(regCache.keys().next().value);
+  return r;
+}
+
+// ------------------------------------------------------------------ home
+let wetten = null;
+async function getWetten(force) {
+  if (!wetten || force) wetten = await api("/api/regelingen");
+  return wetten;
+}
+
+function cardHtml(w) {
+  const meta = [];
+  if (!w.aanwezig) meta.push(badge("b-historisch", "Wordt opgehaald"));
+  else {
+    if (w.artikelen) meta.push(`<span>${w.artikelen} artikelen</span>`);
+    if (w.volgende_wijziging) meta.push(badge("b-toekomstig", "Wijzigt per " + nl(w.volgende_wijziging)));
+    if (w.datum_intrekking) meta.push(badge("b-vervallen", "Ingetrokken"));
+  }
+  const inner = `<span class="afk">${esc(w.afkorting || w.naam)}</span>
+    ${w.afkorting ? `<span class="name">${esc(w.naam)}</span>` : ""}
+    ${w.omschrijving ? `<span class="desc">${esc(w.omschrijving)}</span>` : ""}
+    <span class="meta">${meta.join("")}</span>`;
+  return w.aanwezig ? `<a class="card" href="#/r/${w.bwb_id}">${inner}</a>` : `<div class="card pending" aria-disabled="true">${inner}</div>`;
+}
+
+function matchWet(w, q) {
+  const hay = `${w.afkorting || ""} ${w.naam || ""} ${w.omschrijving || ""}`.toLowerCase();
+  const words = hay.split(/[^a-z0-9à-ÿ]+/);
+  if (/^bwb[rv]\d+$/i.test(q.trim())) return w.bwb_id.toLowerCase().startsWith(q.trim().toLowerCase());
+  // korte termen alleen aan het begin van een woord ("sr" vindt Sr, niet bestuursrecht)
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => t.length >= 4 ? hay.includes(t) : words.some((x) => x.startsWith(t)));
+}
+
+// "art 310 sr", "310 Sr", "artikel 7a WVW 1994" → { wet, nr }
+function parseCitation(q, list) {
+  const s = q.trim().replace(/^art(ikel|\.)?\s*/i, "");
+  for (const w of list) {
+    if (!w.afkorting || !w.aanwezig) continue;
+    const afk = w.afkorting.toLowerCase();
+    const low = s.toLowerCase();
+    let nr = null;
+    if (low.endsWith(" " + afk)) nr = s.slice(0, s.length - afk.length).trim();
+    else if (low.startsWith(afk + " ")) nr = s.slice(afk.length).trim().replace(/^art(ikel|\.)?\s*/i, "");
+    if (nr && /^[0-9][0-9a-z:.\/]*$/i.test(nr)) return { wet: w, nr };
+  }
+  return null;
+}
+
+async function viewHome(params) {
+  setCrumb("");
+  document.title = "Wetgeving";
+  const q0 = params.get("q") || "";
+  main.innerHTML = `<section class="hero">
+      <h1>Zoek in de wet</h1>
+      <div class="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
+        <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"></div>
+      <div class="searchopts">
+        <label>Geldend op <input type="date" id="hd" value="${esc(params.get("datum") || "")}"></label>
+        <label><input type="checkbox" id="hv" ${params.get("vervallen") ? "checked" : ""}> Ook vervallen artikelen</label>
+      </div>
+    </section>
+    <div id="hits"></div>
+    <div id="recent"></div>
+    <div class="section-h"><h2 id="gridh">Wetboeken</h2><p id="gridp">Meest gebruikt bij de politie eerst</p></div>
+    <div class="grid" id="grid"><p class="loading">Laden…</p></div>`;
+  const input = $("#hq");
+  let list = [];
+  try { list = await getWetten(true); } catch (e) { $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; }
+
+  const renderRecent = (q) => {
+    const rec = loadRecent().slice().sort((a, b) => b.t - a.t);
+    $("#recent").innerHTML = !q && rec.length ? `<div class="section-h"><h2>Verder lezen</h2></div>
+      <div class="resume">${rec.map((x) => `<a class="resume-card" href="${recentHref(x)}"><b>${esc(x.afk || x.naam)}</b>
+        <span>${esc(recentSub(x) || "Begin")}</span><small>${esc(x.naam)}</small></a>`).join("")}</div>` : "";
+  };
+  const renderGrid = (q) => {
+    renderRecent(q);
+    const cite = q && parseCitation(q, list);
+    const shown = cite ? [cite.wet] : q ? list.filter((w) => matchWet(w, q)) : list;
+    $("#gridh").textContent = q ? `Wetboeken met “${q}”` : "Wetboeken";
+    $("#gridp").hidden = !!q;
+    $("#grid").innerHTML = shown.length ? shown.map(cardHtml).join("") : `<p class="grid-empty">Geen wetboek gevonden met “${esc(q)}”.</p>`;
+  };
+
+  let seq = 0;
+  const searchArticles = async (q, offset = 0) => {
+    const box = $("#hits");
+    if (q.length < 3) { box.innerHTML = ""; return; }
+    const my = ++seq;
+    const cite = parseCitation(q, list);
+    const datum = $("#hd").value, vervallen = $("#hv").checked;
+    let r;
+    try { r = await api(`/api/zoek?${qs({ q, datum, vervallen: vervallen ? "true" : "", offset })}`); } catch (e) {
+      box.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return;
+    }
+    if (my !== seq) return;
+    const jump = cite ? `<li class="hit"><a href="#/r/${cite.wet.bwb_id}?art=${encodeURIComponent(cite.nr)}"><div class="where">Direct naar</div>
+        <div class="title">Artikel ${esc(cite.nr)} ${esc(cite.wet.naam)}</div></a></li>` : "";
+    const items = r.resultaten.map((h) => `<li class="hit"><a href="#/r/${h.bwb_id}?${qs({ label: h.versie, pad: h.path })}">
+        <div class="where">${esc(h.regeling_titel || h.bwb_id)}</div>
+        <div class="title">${esc(h.kop || h.label || h.path)} ${h.status === "vervallen" ? badge("b-vervallen", "Vervallen") : ""}</div>
+        <p class="frag">${fragment(h.fragment)}</p></a></li>`).join("");
+    const head = `<div class="section-h"><h2>Artikelen</h2><p>Geldend op ${nl(r.peildatum)}</p></div>`;
+    const body = jump || items ? `<ul class="hits">${jump}${items}</ul>` : `<p class="empty">Geen artikelen met “${esc(q)}”. Probeer minder woorden of een woorddeel met *.</p>`;
+    const more = r.meer ? `<p class="more"><button class="btn" id="more">Meer resultaten</button></p>` : "";
+    if (offset) { $("#hits .hits").insertAdjacentHTML("beforeend", items); $("#more")?.parentElement.remove(); box.insertAdjacentHTML("beforeend", more); }
+    else box.innerHTML = head + body + more;
+    $("#more")?.addEventListener("click", () => searchArticles(q, offset + 30));
+  };
+
+  const update = debounce(() => {
+    const q = input.value.trim();
+    setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "" });
+    searchArticles(q);
+  }, 300);
+  input.addEventListener("input", () => { renderGrid(input.value.trim()); update(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const q = input.value.trim();
+      const cite = parseCitation(q, list);
+      if (cite) go(`/r/${cite.wet.bwb_id}`, { art: cite.nr });
+      else { const only = list.filter((w) => w.aanwezig && matchWet(w, q)); if (only.length === 1 && q.length <= 12) go(`/r/${only[0].bwb_id}`); }
+    }
+  });
+  $("#hd").addEventListener("change", update);
+  $("#hv").addEventListener("change", update);
+  renderGrid(q0);
+  if (q0) searchArticles(q0);
+  onSyncDone = async () => { if (!$("#grid")) return; list = await getWetten(true); renderGrid(input.value.trim()); };
+  if (!q0 && matchMedia("(min-width: 700px)").matches) input.focus();
+}
+
+// ------------------------------------------------------------------ wetboek
+function buildTree(nodes) {
+  const byPath = new Map(), roots = [];
+  for (const n of nodes) { n.children = []; byPath.set(n.path, n); }
+  for (const n of nodes) {
+    const p = n.parent_path && byPath.get(n.parent_path);
+    (p ? p.children : roots).push(n);
+  }
+  const count = (n) => n.kind === "unit" ? (n.type === "artikel" && n.status !== "vervallen" ? 1 : 0) : n.children.reduce((a, c) => a + count(c), 0);
+  for (const n of nodes) if (n.kind === "container") n.count = count(n);
+  return roots;
+}
+const unitName = (n) => n.kop || n.label || UNIT_NAME[n.type] || n.type;
+const chipLabel = (n) => n.type === "artikel" && n.nr ? n.nr : (n.label || UNIT_NAME[n.type] || n.type);
+
+// Standaardweergave: alle artikelnummers in één raster. Structuur alleen als kleine
+// tussenruimte; alleen het hoogste niveau (bv. "Eerste Boek") krijgt een klein kopje.
+function articleGridHtml(nodes) {
+  const byPath = new Map(nodes.map((n) => [n.path, n]));
+  const topOf = (n) => { let x = n; while (x.parent_path && byPath.get(x.parent_path)) x = byPath.get(x.parent_path); return x === n ? null : x; };
+  let out = "", lastParent, lastTop;
+  for (const n of nodes) {
+    if (n.kind !== "unit") continue;
+    const top = topOf(n);
+    if (top && top !== lastTop && top.kind === "container") {
+      out += `<div class="ag-h" data-for="${esc(top.path)}"${top.status === "vervallen" ? " data-verv hidden" : ""}>${esc(top.label || top.kop || "")}${top.titel ? ` <span>${esc(top.titel)}</span>` : ""}</div>`;
+    } else if (lastParent !== undefined && n.parent_path !== lastParent) {
+      out += `<span class="ag-gap" aria-hidden="true"></span>`;
+    }
+    lastTop = top; lastParent = n.parent_path;
+    const isArt = n.type === "artikel" && n.nr;
+    const parent = byPath.get(n.parent_path);
+    out += `<a class="chip${isArt ? "" : " wide"}${n.status === "vervallen" ? " verv" : ""}${n.toekomst ? " fut" : ""}" href="#${esc(n.anchor)}" data-pad="${esc(n.path)}"
+      ${n.status === "vervallen" ? "hidden" : ""} title="${esc(unitName(n))}${parent ? " (" + esc(parent.label || parent.kop || "") + ")" : ""}${n.toekomst ? ", wijzigt binnenkort" : ""}">${esc(chipLabel(n))}</a>`;
+  }
+  return `<div class="agrid">${out}</div>`;
+}
+
+function tocHtml(items, depth, openTop) {
+  let out = "", run = [];
+  const flush = () => {
+    if (!run.length) return;
+    out += `<div class="chips">${run.map((n) => `<a class="chip${n.type === "artikel" && n.nr ? "" : " wide"}${n.status === "vervallen" ? " verv" : ""}${n.toekomst ? " fut" : ""}"
+      href="#${esc(n.anchor)}" data-pad="${esc(n.path)}" ${n.status === "vervallen" ? "hidden" : ""} title="${esc(unitName(n))}${n.toekomst ? " (wijzigt binnenkort)" : ""}">${esc(chipLabel(n))}</a>`).join("")}</div>`;
+    run = [];
+  };
+  for (const n of items) {
+    if (n.kind === "unit") { run.push(n); continue; }
+    flush();
+    const label = n.label || n.kop || "";
+    const ttl = n.titel && !label.includes(n.titel) ? n.titel : "";
+    const open = depth === 0 && openTop;
+    out += `<div class="tg${open ? " open" : ""}${n.status === "vervallen" ? " vervallen" : ""}" data-pad="${esc(n.path)}" ${n.status === "vervallen" ? "data-verv" : ""}>
+      <button class="th" type="button" aria-expanded="${open}">${ICON_CHEV}<span class="lbl">${esc(label)}</span><span class="ttl" title="${esc(ttl)}">${esc(ttl)}</span><span class="cnt">${n.count || ""}</span></button>
+      <div class="tb">${tocHtml(n.children, depth + 1, openTop)}</div></div>`;
+  }
+  flush();
+  return out;
+}
+
+function unitHtml(n, r) {
+  const fut = r.toekomstige_versie;
+  const b = [];
+  if (n.status === "vervallen") b.push(badge("b-vervallen", "Vervallen per " + nl(n.inwerking)));
+  if (n.inwerking && n.inwerking > today()) b.push(badge("b-toekomstig", "In werking per " + nl(n.inwerking)));
+  if (n.toekomst === "gewijzigd" && fut) b.push(`<button class="badge b-toekomstig" data-hist="${esc(n.path)}">Wijzigt per ${nl(fut.geldig_van)}</button>`);
+  if (n.toekomst === "verdwijnt" && fut) b.push(badge("b-toekomstig", "Vervalt per " + nl(fut.geldig_van)));
+  const sinds = n.inwerking && n.status !== "vervallen" && n.inwerking <= today() ? `<span class="hint" title="Datum waarop deze tekst van kracht werd">sinds ${nl(n.inwerking)}</span>` : "";
+  const bron = (n.bronnen || []).find((x) => x.url);
+  return `<article class="unit" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">
+    <div class="u-head"><span class="u-title">${esc(unitName(n))}</span>
+      <span class="badges">${b.join("")}${sinds}</span></div>
+    <div class="law">${n.html || ""}</div>
+    <div class="u-tools">
+      <a href="${esc(n.wetten_url)}" target="_blank" rel="noopener" title="Dezelfde tekst op wetten.overheid.nl">Bron</a>
+      ${bron ? `<a href="${esc(bron.url)}" target="_blank" rel="noopener" title="Officiële publicatie">${esc(bron.label)}</a>` : ""}
+      <a href="#/r/${r.regeling.bwb_id}/historie?pad=${encodeURIComponent(n.path)}">Historie</a>
+      <button type="button" data-xml="${esc(n.path)}">XML</button>
+      <button type="button" data-copy="${esc(n.path)}">Kopieer link</button>
+    </div>
+    <div class="xmlview" hidden></div>
+  </article>`;
+}
+
+function docHtml(nodes, r) {
+  let out = "";
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.kind === "container") {
+      const label = n.label || "";
+      const ttl = n.titel || (n.kop && n.kop !== label ? n.kop : "");
+      out += `<h2 class="ch d${Math.min(n.depth, 4)}${n.status === "vervallen" ? " verv" : ""}" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">${label ? `<span class="lbl">${esc(label)}${n.status === "vervallen" ? " (vervallen)" : ""}</span>` : ""}${esc(ttl || label)}</h2>`;
+      continue;
+    }
+    if (n.type === "artikel" && n.status === "vervallen") {
+      const run = [n];
+      while (i + 1 < nodes.length && nodes[i + 1].kind === "unit" && nodes[i + 1].type === "artikel" && nodes[i + 1].status === "vervallen") run.push(nodes[++i]);
+      const first = run[0].nr || "", last = run[run.length - 1].nr || "";
+      const text = run.length === 1 ? `Artikel ${esc(first)} is vervallen` : `Artikelen ${esc(first)} t/m ${esc(last)} zijn vervallen`;
+      out += `<div class="verv-run" data-run><span>${text}</span><button type="button" data-expand>Toon</button></div>
+        <div class="run-body" hidden>${run.map((u) => unitHtml(u, r)).join("")}</div>`;
+      continue;
+    }
+    out += unitHtml(n, r);
+  }
+  return out;
+}
+
+const TOCVIEW_KEY = "wetgeving.tocview";
+function tocView() { try { return localStorage.getItem(TOCVIEW_KEY) || "artikelen"; } catch (_) { return "artikelen"; } }
+let wbCleanup = null;
+let curNodes = null;
+async function viewRegeling(bwb, params) {
+  main.innerHTML = `<p class="loading">Laden…</p>`;
+  const q = qs({ label: params.get("label"), datum: params.get("datum") });
+  let r;
+  try { r = await getRegeling(bwb, q); } catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
+  const reg = r.regeling, v = r.versie;
+  const nodes = (r.nodes || []).filter((n) => !HIDDEN.has(n.type));
+  curNodes = nodes;
+  const textOf = (type) => {
+    const n = (r.nodes || []).find((x) => x.type === type);
+    if (!n?.html) return null;
+    const d = document.createElement("div"); d.innerHTML = n.html; return d.textContent.replace(/\s+/g, " ").trim();
+  };
+  const title = textOf("citeertitel") || reg.citeertitel || reg.titel || bwb;
+  const short = reg.afkorting || title;
+  document.title = `${short} — Wetgeving`;
+  setCrumb("");
+  currentBwb = bwb;
+  const prev = loadRecent().find((x) => x.bwb === bwb);
+  if (!v) { main.innerHTML = `<div class="wb-head"><h1>${esc(title)}</h1></div><p class="empty">${esc(r.melding)} <button class="btn" id="vbtn">Kies een versie</button></p>`; $("#vbtn").onclick = () => openVersions(bwb, null); return; }
+
+  // Tabblad bijwerken. Zonder expliciet artikel/versie: verder waar je was.
+  const explicit = params.get("pad") || params.get("art") || params.get("label") || params.get("datum");
+  const resumePad = !explicit && prev?.pad && !prev.label ? prev.pad : null;
+  touchRecent({ bwb, afk: reg.afkorting || "", naam: title,
+                label: v.staat === "geldend" && v.actueel ? null : v.label,
+                pad: params.get("pad") || resumePad || prev?.pad || null,
+                nr: params.get("pad") ? null : prev?.nr || null, plek: params.get("pad") ? null : prev?.plek || null });
+
+  const geldig = v.staat === "geldend";
+  const stateBadge = geldig ? badge("b-geldend", `Geldend sinds ${nl(v.geldig_van)}`)
+    : badge("b-" + v.staat, `${STAAT[v.staat]}: ${periode(v.geldig_van, v.geldig_tot)}`);
+  const futBadge = r.toekomstige_versie ? `<button class="badge b-toekomstig" id="futbtn">Wijzigt per ${nl(r.toekomstige_versie.geldig_van)}</button>` : "";
+  let notices = "";
+  if (reg.datum_intrekking) notices += `<p class="wb-notice past">Deze regeling is ingetrokken per ${nl(reg.datum_intrekking)}.</p>`;
+  if (v.staat === "historisch") notices += `<p class="wb-notice past">Je bekijkt de tekst zoals die gold van ${nl(v.geldig_van)} t/m ${nl(v.geldig_tot)}. <a href="#/r/${bwb}">Naar de geldende tekst</a></p>`;
+  if (v.staat === "toekomstig") notices += `<p class="wb-notice future">Je bekijkt een toekomstige versie, geldig vanaf ${nl(v.geldig_van)}. De tekst kan nog wijzigen. <a href="#/r/${bwb}">Naar de geldende tekst</a></p>`;
+  if (v.herzien) notices += `<p class="wb-notice past">Dit is een eerdere publicatie; KOOP heeft voor deze periode een herziene tekst gepubliceerd. <button data-open-versions>Bekijk versies</button></p>`;
+
+  const roots = buildTree(nodes);
+  const hasGroups = roots.some((n) => n.kind === "container");
+  const openTop = roots.filter((n) => n.kind === "container").length <= 4;
+  const futNew = r.toekomstig_nieuw?.length ? `<h2 class="ch d1">Nieuw per ${nl(r.toekomstige_versie.geldig_van)}</h2>${r.toekomstig_nieuw.map((n) =>
+    `<div class="verv-run"><span>${esc(n.kop)}</span><a href="#/r/${bwb}?${qs({ label: r.toekomstige_versie.label, pad: n.path })}">Bekijk</a></div>`).join("")}` : "";
+
+  main.innerHTML = `<div class="wb-head">
+      <div>${reg.afkorting ? `<div class="afk">${esc(reg.afkorting)}</div>` : ""}<h1>${esc(title)}</h1></div>
+      <div class="wb-meta">${stateBadge}${futBadge}<button class="btn" id="vbtn" type="button">${ICON_CLOCK}Versies</button></div>
+    </div>
+    ${notices}
+    <div class="wb-bar">
+      <button class="btn tocbtn" id="tocbtn" type="button" aria-controls="toc">${ICON_LIST}<span class="sr">Inhoud</span></button>
+      <div class="insearch" role="combobox" aria-expanded="false" aria-haspopup="listbox">
+        ${ICON_SEARCH}<label class="sr" for="ws">Zoek in ${esc(short)}</label>
+        <input id="ws" type="search" placeholder="Zoek in ${esc(short)} of typ een artikelnummer" autocomplete="off" enterkeyhint="go">
+        <kbd>/</kbd>
+        <div class="drop" id="drop" role="listbox" hidden></div>
+      </div>
+    </div>
+    <div class="wb">
+      <nav class="toc" id="toc" aria-label="Inhoud">
+        <div class="toc-top">
+          ${hasGroups ? `<div class="seg" role="group" aria-label="Weergave inhoud">
+            <button type="button" data-view="artikelen" aria-pressed="${tocView() === "artikelen"}">Artikelen</button>
+            <button type="button" data-view="indeling" aria-pressed="${tocView() === "indeling"}">Indeling</button></div>` : ""}
+          <div class="toc-where" id="where"></div>
+        </div>
+        <div class="toc-tools"><label><input type="checkbox" id="showverv"> Vervallen tonen</label>${hasGroups ? `<button type="button" id="foldall" ${tocView() === "indeling" ? "" : "hidden"}>Alles inklappen</button>` : ""}</div>
+        <div class="tv tv-artikelen" ${hasGroups && tocView() === "indeling" ? "hidden" : ""}>${articleGridHtml(nodes)}</div>
+        ${hasGroups ? `<div class="tv tv-indeling" ${tocView() === "indeling" ? "" : "hidden"}>${tocHtml(roots, 0, openTop)}</div>` : ""}
+      </nav>
+      <div class="doc" id="doc">${docHtml(nodes, r)}${futNew}</div>
+    </div>`;
+  setImages(main, bwb, v.label);
+  wireWetboek(bwb, r, nodes);
+
+  const target = params.get("pad") || (params.get("art") && findArt(nodes, params.get("art"))?.path) || resumePad;
+  if (target && targetOf(target)) jumpTo(target, false);
+  else window.scrollTo(0, 0);
+  if (params.get("art") && !target) { $("#ws").value = params.get("art"); note(`Artikel ${params.get("art")} staat niet in deze versie.`); }
+}
+
+function findArt(nodes, nr) {
+  const x = String(nr).toLowerCase().replace(/^art(ikel|\.)?\s*/, "").trim();
+  return nodes.find((n) => n.type === "artikel" && (n.nr || "").toLowerCase() === x);
+}
+
+function setImages(root, bwb, label) {
+  root.querySelectorAll("img[data-naam]").forEach((img) => {
+    img.src = `https://repository.officiele-overheidspublicaties.nl/bwb/${bwb}/${label}/xml/${encodeURIComponent(img.dataset.naam)}`;
+  });
+}
+
+function revealUnit(el) {
+  const body = el.closest(".run-body");
+  if (body && body.hidden) { body.hidden = false; body.previousElementSibling.remove(); }
+}
+
+const anchorOf = (path) => path.replace(/^\//, "").replace(/\//g, "_");
+// Let op: verwijzingen (intref) dragen het pad van hun DOEL in data-pad. Zoek daarom op het
+// unieke anker (id) van het artikel of onderdeel zelf, nooit op data-pad.
+const targetOf = (path) => document.querySelector(`#doc #${CSS.escape(anchorOf(path))}`);
+
+function jumpTo(path, flash = true) {
+  const el = targetOf(path);
+  if (!el) { note("Niet gevonden in deze versie."); return; }
+  revealUnit(el);
+  window.__wbRefresh?.();
+  el.scrollIntoView({ block: "start" });
+  if (flash && el.classList.contains("unit")) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+  const { parts, params } = parseHash();
+  setHashQuiet("/" + parts.join("/"), { label: params.get("label"), datum: params.get("datum"), pad: path });
+}
+
+const rememberPos = debounce((bwb, r, nodes, path) => {
+  const n = nodes.find((x) => x.path === path);
+  if (!n) return;
+  const parent = nodes.find((x) => x.path === n.parent_path);
+  touchRecent({ bwb, pad: path, nr: n.type === "artikel" ? n.nr : null,
+                plek: n.kind === "container" ? (n.label || n.kop) : (n.type === "artikel" ? null : (n.label || UNIT_NAME[n.type] || parent?.label)),
+                label: r.versie.staat === "geldend" && r.versie.actueel ? null : r.versie.label });
+}, 400);
+
+function wireWetboek(bwb, r, nodes) {
+  wbCleanup?.();
+  const ctrl = new AbortController();
+  const sig = { signal: ctrl.signal };
+  const toc = $("#toc"), doc = $("#doc"), input = $("#ws"), drop = $("#drop");
+
+  // --- inhoudsopgave
+  toc.addEventListener("click", (e) => {
+    const th = e.target.closest(".th");
+    if (th) { const g = th.parentElement; g.classList.toggle("open"); th.setAttribute("aria-expanded", g.classList.contains("open")); return; }
+    const chip = e.target.closest("[data-pad]");
+    if (chip && chip.classList.contains("chip")) { e.preventDefault(); jumpTo(chip.dataset.pad); setToc(false); }
+  });
+  $("#showverv").addEventListener("change", (e) => $$(".chip.verv, .ag-h[data-verv]", toc).forEach((c) => (c.hidden = !e.target.checked)));
+  toc.querySelector(".seg")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b) return;
+    try { localStorage.setItem(TOCVIEW_KEY, b.dataset.view); } catch (_) {}
+    $$(".seg button", toc).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $(".tv-artikelen", toc).hidden = b.dataset.view !== "artikelen";
+    $(".tv-indeling", toc).hidden = b.dataset.view !== "indeling";
+    const fa = $("#foldall"); if (fa) fa.hidden = b.dataset.view !== "indeling";
+    current = null; markActive();
+  });
+  $("#foldall")?.addEventListener("click", (e) => {
+    const anyOpen = $$(".tg.open", toc).length > 0;
+    $$(".tg", toc).forEach((g) => g.classList.toggle("open", !anyOpen));
+    e.target.textContent = anyOpen ? "Alles uitklappen" : "Alles inklappen";
+  });
+  const setToc = (open) => { toc.classList.toggle("open", open); document.body.classList.toggle("toc-open", open); };
+  $("#tocbtn").addEventListener("click", () => setToc(!toc.classList.contains("open")));
+  document.addEventListener("click", (e) => { if (toc.classList.contains("open") && !toc.contains(e.target) && !e.target.closest("#tocbtn")) setToc(false); }, sig);
+
+  // --- versies
+  $("#vbtn").addEventListener("click", () => openVersions(bwb, r.versie));
+  $("#futbtn")?.addEventListener("click", () => openVersions(bwb, r.versie));
+  $$("[data-open-versions]").forEach((b) => b.addEventListener("click", () => openVersions(bwb, r.versie)));
+
+  // --- document
+  doc.addEventListener("click", async (e) => {
+    const ex = e.target.closest("[data-expand]");
+    if (ex) { const run = ex.closest(".verv-run"); run.nextElementSibling.hidden = false; run.remove(); return; }
+    const copy = e.target.closest("[data-copy]");
+    if (copy) {
+      const url = `${location.origin}${location.pathname}#/r/${bwb}?${qs({ pad: copy.dataset.copy })}`;
+      try { await navigator.clipboard.writeText(url); copy.textContent = "Gekopieerd"; setTimeout(() => (copy.textContent = "Kopieer link"), 1500); }
+      catch (_) { prompt("Kopieer deze link", url); }
+      return;
+    }
+    const hist = e.target.closest("[data-hist]");
+    if (hist) { go(`/r/${bwb}/historie`, { pad: hist.dataset.hist }); return; }
+    const xb = e.target.closest("[data-xml]");
+    if (xb) {
+      const box = xb.closest(".unit").querySelector(".xmlview");
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false; box.innerHTML = `<p class="hint">Bron laden…</p>`;
+      const src = ST ? r.versie.bron_xml_url : `/api/regeling/${bwb}/xml?label=${encodeURIComponent(r.versie.label)}`;
+      const xml = await fetch(src).then((x) => (x.ok ? x.text() : ""), () => "");
+      if (!xml) { box.innerHTML = `<p class="hint"><a href="${esc(r.versie.bron_xml_url)}" target="_blank" rel="noopener">Open het bronbestand bij KOOP</a></p>`; return; }
+      const d = new DOMParser().parseFromString(xml, "application/xml");
+      const el = d.querySelector(`[bwb-ng-variabel-deel="${CSS.escape(xb.dataset.xml)}"]:not(intref):not(extref)`);
+      box.innerHTML = el ? `<pre>${esc(new XMLSerializer().serializeToString(el))}</pre>` : `<p class="hint">Fragment niet gevonden.</p>`;
+      return;
+    }
+    const a = e.target.closest("a[data-pad][data-bwb]");
+    if (a) {
+      e.preventDefault();
+      if (a.dataset.bwb === bwb && targetOf(a.dataset.pad)) jumpTo(a.dataset.pad);
+      else go(`/r/${a.dataset.bwb}`, { pad: a.dataset.pad });
+      return;
+    }
+    const x = e.target.closest("a[data-jci]");
+    if (x) {
+      e.preventDefault();
+      try { const res = await api(`/api/resolve?jci=${encodeURIComponent(x.dataset.jci)}`); if (res.aanwezig) { go(`/r/${res.bwb_id}`, { pad: res.pad }); return; } } catch (_) {}
+      window.open(x.href, "_blank", "noopener");
+    }
+  });
+
+  // --- scroll-spy: actief = laatste onderdeel waarvan de bovenkant onder de zoekbalk door is
+  let targets = [], current = null, ticking = false;
+  const collect = () => { targets = $$("#doc .unit, #doc .ch").filter((el) => el.offsetParent !== null); };
+  const LINE = () => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56) + 64 + 24;
+  const activeEl = () => {
+    if (!targets.length) return null;
+    const line = LINE();
+    let lo = 0, hi = targets.length - 1, best = 0;
+    while (lo <= hi) {  // binair zoeken: ook bij >1000 artikelen snel
+      const mid = (lo + hi) >> 1;
+      if (targets[mid].getBoundingClientRect().top <= line) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return targets[best];
+  };
+  const markActive = () => {
+    ticking = false;
+    const el = activeEl();
+    if (!el || el.dataset.pad === current) return;
+    current = el.dataset.pad;
+    rememberPos(bwb, r, nodes, current);
+    $$(".chip.here, .tg.here", toc).forEach((c) => c.classList.remove("here"));
+    let node = nodes.find((n) => n.path === current);
+    const chips = $$(`.chip[data-pad="${CSS.escape(current)}"]`, toc);
+    chips.forEach((c) => { c.classList.add("here"); c.hidden = false; });
+    const chip = chips.find((c) => c.offsetParent !== null);
+    const trail = [];
+    while (node) {
+      const g = toc.querySelector(`.tg[data-pad="${CSS.escape(node.path)}"]`);
+      if (g) g.classList.add("here", "open");
+      if (node.kind === "container") trail.unshift(node);
+      node = nodes.find((n) => n.path === node.parent_path);
+    }
+    const last = trail[trail.length - 1];
+    $("#where").innerHTML = trail.length ? trail.slice(0, -1).map((c) => `<span>${esc(c.label || c.kop || "")}</span>`).join("")
+      + `<span class="cur">${esc(last.label || "")}${last.titel ? ` <em>${esc(last.titel)}</em>` : ""}</span>` : "";
+    const mark = chip || [...toc.querySelectorAll(".tg.here > .th")].filter((x) => x.offsetParent !== null).pop();
+    if (mark && !toc.classList.contains("open")) {
+      const tr = toc.getBoundingClientRect(), er = mark.getBoundingClientRect();
+      if (er.top < tr.top + 30 || er.bottom > tr.bottom - 30) toc.scrollTop += er.top - tr.top - tr.height / 3;
+    }
+  };
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(markActive); } };
+  collect();
+  window.addEventListener("scroll", onScroll, { passive: true, ...sig });
+  window.addEventListener("resize", onScroll, sig);
+  doc.addEventListener("click", (e) => { if (e.target.closest("[data-expand]")) requestAnimationFrame(() => { collect(); onScroll(); }); });
+  window.__wbRefresh = () => { collect(); onScroll(); };
+  requestAnimationFrame(markActive);
+
+  // --- zoeken binnen dit wetboek
+  let active = -1, opts = [], seq = 0;
+  const show = (html) => { drop.innerHTML = html; drop.hidden = !html; input.parentElement.setAttribute("aria-expanded", String(!!html)); active = -1; opts = $$(".opt", drop); };
+  const pick = (o) => { if (!o) return; show(""); input.blur(); jumpTo(o.dataset.go); };
+  const quick = (q) => {
+    const x = q.toLowerCase().replace(/^art(ikel|\.)?\s*/, "").trim();
+    if (!x) return [];
+    const arts = nodes.filter((n) => n.type === "artikel" && n.nr);
+    let hits = arts.filter((n) => n.nr.toLowerCase() === x);
+    if (/^[0-9]/.test(x)) hits = hits.concat(arts.filter((n) => n.status !== "vervallen" && n.nr.toLowerCase().startsWith(x) && n.nr.toLowerCase() !== x).slice(0, 6));
+    else hits = hits.concat(nodes.filter((n) => n.kind === "container" && `${n.label || ""} ${n.titel || ""}`.toLowerCase().includes(x)).slice(0, 4));
+    const ctx = (n) => { const p = nodes.find((m) => m.path === n.parent_path); return p ? (p.label || p.kop || "") : ""; };
+    return hits.slice(0, 8).map((n) => `<button class="opt jump" type="button" role="option" data-go="${esc(n.path)}"><div class="t">${esc(n.kind === "container" ? (n.label || n.kop) : unitName(n))}${n.status === "vervallen" ? " (vervallen)" : ""}</div>${ctx(n) ? `<div class="f">${esc(ctx(n))}</div>` : ""}</button>`);
+  };
+  const runSearch = debounce(async (q) => {
+    const my = ++seq;
+    const head = quick(q);
+    if (q.length < 3) { show(head.join("")); return; }
+    show(head.join("") + `<div class="note">Zoeken…</div>`);
+    const v = r.versie;
+    let res;
+    try { res = await api(`/api/zoek?${qs({ q, regeling: bwb, datum: v.staat === "geldend" ? "" : v.geldig_van, limit: 25 })}`); } catch (e) { if (my === seq) show(head.join("") + `<div class="note">${esc(e.message)}</div>`); return; }
+    if (my !== seq) return;
+    const items = res.resultaten.map((h) => `<button class="opt" type="button" role="option" data-go="${esc(h.path)}"><div class="t">${esc(h.kop || h.label || h.path)}</div><div class="f">${fragment(h.fragment)}</div></button>`);
+    show(head.concat(items).join("") || `<div class="note">Niets gevonden voor “${esc(q)}”.</div>`);
+  }, 220);
+  input.addEventListener("input", () => { const q = input.value.trim(); if (!q) { show(""); return; } show(quick(q).join("")); runSearch(q); });
+  input.addEventListener("focus", () => { if (input.value.trim() && !drop.innerHTML) runSearch(input.value.trim()); else if (drop.innerHTML) drop.hidden = false; });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); if (!opts.length) return;
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach((o, i) => o.classList.toggle("active", i === active)); opts[active].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const q = input.value.trim(), hit = findArt(nodes, q);
+      if (hit) { show(""); input.blur(); jumpTo(hit.path); return; }
+      pick(opts[Math.max(0, active)]);
+    } else if (e.key === "Escape") { show(""); input.blur(); }
+  });
+  drop.addEventListener("click", (e) => pick(e.target.closest(".opt")));
+  document.addEventListener("click", (e) => { if (!e.target.closest(".insearch")) drop.hidden = true; }, sig);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); input.focus(); input.select(); }
+  }, sig);
+
+  wbCleanup = () => { ctrl.abort(); closeSheet(); document.body.classList.remove("toc-open"); window.__wbRefresh = null; };
+}
+
+// ------------------------------------------------------------------ versiepaneel
+function closeSheet() { $(".sheet")?.remove(); $(".sheet-bg")?.remove(); }
+async function openVersions(bwb, cur) {
+  closeSheet();
+  document.body.insertAdjacentHTML("beforeend", `<div class="sheet-bg"></div><aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+    <header><h2 id="sheet-h">Versies</h2><button class="x" type="button" aria-label="Sluiten">×</button></header>
+    <div class="body"><p class="hint">Laden…</p></div></aside>`);
+  const close = () => { closeSheet(); document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  $(".sheet-bg").onclick = close; $(".sheet .x").onclick = close; $(".sheet .x").focus();
+  let vs;
+  try { vs = await api(`/api/regeling/${bwb}/versies`); } catch (e) { $(".sheet .body").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
+  const live = vs.filter((v) => v.actueel && !v.deleted && v.status === "ok");
+  const rest = vs.filter((v) => !(v.actueel && !v.deleted && v.status === "ok"));
+  $(".sheet .body").innerHTML = `
+    <div class="datepick"><label for="vdate">Tekst geldend op</label><input type="date" id="vdate" value="${today()}"></div>
+    <ol class="vlist">${live.map((v) => `<li class="${v.staat}${cur && v.label === cur.label ? " cur" : ""}"><a href="#/r/${bwb}?label=${encodeURIComponent(v.label)}">
+      <span>${periode(v.geldig_van, v.geldig_tot)}<span class="sub">${STAAT[v.staat]}${cur && v.label === cur.label ? ", deze versie" : ""}${v.integriteit === "identiteit" ? ", hash niet door KOOP bevestigd" : ""}</span></span></a></li>`).join("")}</ol>
+    ${cur ? `<p class="links"><a href="${esc(cur.wetten_url)}" target="_blank" rel="noopener">Deze versie op wetten.overheid.nl</a><a href="${ST ? esc(cur.bron_xml_url) : `/api/regeling/${bwb}/xml?label=${encodeURIComponent(cur.label)}`}" target="_blank" rel="noopener">Bronbestand (XML${ST ? ", bij KOOP" : ", SHA-512 gecontroleerd"})</a></p>` : ""}
+    ${rest.length ? `<details><summary>Eerdere en ingetrokken publicaties (${rest.length})</summary>
+      <p>Soms publiceert KOOP een herziene tekst voor een periode. Standaard zie je de nieuwste publicatie.</p>
+      <table><thead><tr><th>Geldig</th><th>Gepubliceerd</th><th></th></tr></thead><tbody>${rest.map((v) => `<tr>
+        <td>${periode(v.geldig_van, v.geldig_tot)}</td><td>${v.zicht_van ? nl(v.zicht_van) : ""}${v.zicht_tot && !v.zicht_tot.startsWith("9999") ? " t/m " + nl(v.zicht_tot) : ""}</td>
+        <td>${v.deleted ? "Ingetrokken door KOOP" : v.status !== "ok" ? "Niet geladen" : `<a href="#/r/${bwb}?label=${encodeURIComponent(v.label)}">Bekijk</a>`}</td></tr>`).join("")}</tbody></table></details>` : ""}`;
+  $("#vdate").addEventListener("change", (e) => { if (e.target.value) { close(); go(`/r/${bwb}`, { datum: e.target.value }); } });
+  $(".vlist").addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
+}
+
+// ------------------------------------------------------------------ historie
+async function viewHistorie(bwb, params) {
+  const pad = params.get("pad");
+  main.innerHTML = `<p class="loading">Laden…</p>`;
+  let h, list;
+  try { [h, list] = await Promise.all([api(`/api/regeling/${bwb}/historie?pad=${encodeURIComponent(pad)}`), getWetten()]); }
+  catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
+  const w = list.find((x) => x.bwb_id === bwb) || { naam: bwb };
+  const name = h.perioden.find((p) => p.plain)?.plain.split("\n")[0] || pad;
+  setCrumb(`<span>${esc(w.naam)}</span>`);
+  document.title = `${name} ${w.afkorting || ""} — historie`;
+  const ps = h.perioden.slice().reverse();
+  main.innerHTML = `<div class="page-h"><h1>${esc(name)} ${esc(w.afkorting || "")}</h1>
+      <p>Alle versies, samengevoegd tot perioden met dezelfde tekst. <a href="#/r/${bwb}?pad=${encodeURIComponent(pad)}">Terug naar ${esc(w.afkorting || w.naam)}</a></p></div>
+    <ol class="periods">${ps.map((p) => `<li class="period ${p.staat}">
+      <h3>${p.staat === "geldend" && p.geldig_tot.startsWith("9999") ? `Sinds ${nl(p.geldig_van)}` : periode(p.geldig_van, p.geldig_tot)} ${badge("b-" + p.staat, STAAT[p.staat])}${p.status === "vervallen" ? badge("b-vervallen", "Vervallen") : ""}${!p.aanwezig ? badge("b-vervallen", "Bestond niet in deze periode") : ""}</h3>
+      ${p.aanwezig ? `<div class="doc"><div class="law">${p.html || esc(p.plain)}</div>
+        <div class="links"><a href="${esc(p.wetten_url)}" target="_blank" rel="noopener">Bron op wetten.overheid.nl</a>${(p.bronnen || []).filter((b) => b.url).map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}</a>`).join("")}</div></div>` : ""}
+    </li>`).join("")}</ol>`;
+  $$(".period", main).forEach((el, i) => setImages(el, bwb, ps[i].versies[ps[i].versies.length - 1]));
+  window.scrollTo(0, 0);
+}
+
+// ------------------------------------------------------------------ status
+async function viewStatus() {
+  setCrumb(`<span>Status</span>`);
+  document.title = "Status — Wetgeving";
+  main.innerHTML = `<p class="loading">Laden…</p>`;
+  await loadStatus();
+  const s = statusCache;
+  if (!s) return;
+  const lok = s.laatste_geslaagde_sync;
+  const of = (k) => s.controles.filter((c) => c.kind === k);
+  const sum = (k) => {
+    const c = of(k); if (!c.length) return "nog niet uitgevoerd";
+    const cnt = {}; c.forEach((x) => (cnt[x.result] = (cnt[x.result] || 0) + 1));
+    return Object.entries(cnt).map(([r, n]) => `<span class="r-${r}">${n} ${esc(r)}</span>`).join(", ");
+  };
+  const info = s.waarschuwingen.map((w) => `<p class="banner ${w.level}">${esc(w.text)}</p>`).join("")
+    + (s.bezig ? `<p class="banner info">Bezig met bijwerken: ${s.bezig.klaar} van ${s.bezig.totaal ?? "?"} regelingen.</p>` : "");
+  main.innerHTML = `<div class="page-h"><h1>Status</h1><p>Vandaag ${nl(s.vandaag)}. ${Array.isArray(s.scope) ? s.scope.length + " regelingen in de selectie." : "Volledig BWB."}</p></div>
+    ${info}
+    <div class="stats">
+      <div class="stat"><h3>Laatst bijgewerkt</h3><p>${lok ? nlTime(lok.finished) : "Nog niet"}</p>${s.gebouwd ? `<p class="hint" style="font-weight:400">Site gepubliceerd ${nlTime(s.gebouwd)}</p>` : ""}</div>
+      <div class="stat"><h3>Volgende update</h3><p>${s.volgende_sync ? nlTime(s.volgende_sync) : s.statisch ? "Elke nacht (GitHub)" : "Via cron of handmatig"}</p></div>
+      <div class="stat"><h3>In de database</h3><p>${s.aantallen.regelingen} regelingen, ${s.aantallen.versies} versies</p>${s.hash_niet_bevestigd ? `<p class="hint" style="font-weight:400">${s.hash_niet_bevestigd} oudere versies: hash van KOOP hoort bij een ander bestand; geladen na identiteits- en tekstcontrole.</p>` : ""}</div>
+      <div class="stat"><h3>Controles (7 dagen, probleem vanaf ${s.afwijking_drempel} verschillen)</h3><p style="font-weight:500;font-size:.92rem">Hash: ${sum("hash")}<br>Herparse: ${sum("reparse")}<br>wetten.overheid.nl: ${sum("wetten")}</p></div>
+    </div>
+    <h2>Synchronisaties</h2>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Gestart</th><th>Soort</th><th>Resultaat</th><th>Regelingen</th><th>Nieuw</th><th>Gewijzigd</th><th>Ingetrokken</th><th>Fouten</th><th>Melding</th></tr></thead>
+    <tbody>${s.runs.map((r) => `<tr><td>${nlTime(r.started)}</td><td>${esc(r.kind)}</td><td class="r-${r.status}">${esc(r.status)}</td><td>${r.regelingen}</td><td>${r.nieuw}</td><td>${r.bijgewerkt}</td><td>${r.ingetrokken}</td><td>${r.fouten}</td><td>${esc(r.message || "")}</td></tr>`).join("") || `<tr><td colspan="9">Nog geen synchronisaties.</td></tr>`}</tbody></table></div>
+    <h2>Steekproef tegen wetten.overheid.nl</h2>
+    <p class="hint">Na elke update worden enkele geldende artikelen vergeleken met wetten.overheid.nl. Toont die site een bot-controle, dan wordt die niet omzeild en staat de controle op ‘geblokkeerd’; vergelijk dan zelf via de links.</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Tijd</th><th>Artikel</th><th>Resultaat</th><th>Toelichting</th><th></th></tr></thead>
+    <tbody>${of("wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td><a href="#/r/${c.bwb_id}?${qs({ label: c.label, pad: c.path })}">${esc(c.bwb_id)} ${esc(c.path)}</a></td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td><td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Vergelijk</a>` : ""}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen steekproef.</td></tr>`}</tbody></table></div>
+    <h2>Integriteit</h2>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Tijd</th><th>Controle</th><th>Versie</th><th>Resultaat</th><th>Toelichting</th></tr></thead>
+    <tbody>${s.controles.filter((c) => c.kind !== "wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td>${c.kind === "hash" ? "SHA-512" : "Herparse"}</td><td>${esc(c.bwb_id)} ${esc(c.label)}</td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen controles.</td></tr>`}</tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ router
+let lastKey = null;
+async function route() {
+  const { parts, params } = parseHash();
+  // Alleen opnieuw renderen als de pagina echt verandert (niet bij een pad-sprong binnen hetzelfde wetboek)
+  const key = parts.join("/") + "|" + (params.get("label") || "") + "|" + (params.get("datum") || "");
+  if (parts[0] === "r" && !parts[2] && key === lastKey && $("#doc")) {
+    const t = params.get("pad") || (params.get("art") && findArt(curNodes || [], params.get("art"))?.path);
+    if (t) jumpTo(t);
+    return;
+  }
+  lastKey = key;
+  wbCleanup?.(); wbCleanup = null;
+  onSyncDone = () => {};
+  if (parts[0] !== "r" || parts[2]) { currentBwb = parts[0] === "r" ? parts[1] : null; renderTabs(); }
+  try {
+    if (!parts.length) await viewHome(params);
+    else if (parts[0] === "status") await viewStatus();
+    else if (parts[0] === "r" && parts[2] === "historie") await viewHistorie(parts[1], params);
+    else if (parts[0] === "r") await viewRegeling(parts[1], params);
+    else if (parts[0] === "regelingen" || parts[0] === "zoek") go("/", { q: params.get("q") });
+    else main.innerHTML = `<p class="empty">Pagina niet gevonden. <a href="#/">Naar home</a></p>`;
+  } catch (e) {
+    main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`;
+  }
+}
+
+window.addEventListener("hashchange", route);
+loadStatus().then(route);
+setInterval(loadStatus, 5 * 60 * 1000);

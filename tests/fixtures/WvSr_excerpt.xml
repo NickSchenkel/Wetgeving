@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><toestand xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bwb-ng-vast-deel="http://wetten.overheid.nl/id/BWBR0001854/2026-07-01/0" bwb-id="BWBR0001854" inwerkingtreding="2026-07-01"><bwb-inputbestand/><bwb-wijzigingen/><redactionele-correcties/><wetgeving dtdversie="2.0" soort="wet" xml:lang="nl" stam-id="3012053" versie-id="4679112" id="C4679111" label-id="2970494" inwerkingtredingsdatum="1886-09-01">
+  <intitule bwb-ng-variabel-deel="/Intitule" stam-id="3012073" versie-id="4670922" id="C4670921" label-id="2962334" inwerking="1886-09-01" bron="Stb.1881-35" effect="nieuwe-regeling" ondertekening_bron="1881-03-03" status="goed">Wet van 3 maart 1881<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier=""><publicatiejaar>1881</publicatiejaar><publicatienr>35</publicatienr><ondertekeningsdatum isodatum="1881-03-03">03-03-1881</ondertekeningsdatum></publicatie></oorspronkelijk></brondata></meta-data></intitule>
+  <citeertitel bwb-ng-variabel-deel="/Citeertitel" status="officieel" stam-id="3012083" versie-id="4670932" id="C4670931" label-id="2962344" inwerking="1886-09-01" bron="Stb.1881-35" effect="nieuwe-regeling" ondertekening_bron="1881-03-03">Wetboek van Strafrecht</citeertitel>
+  <wet-besluit>
+    <wettekst>
+      <boek bwb-ng-variabel-deel="/BoekEerste" stam-id="3014673" versie-id="11889912" id="C15990511" label-id="2964934" inwerking="2005-05-12" label="Eerste Boek" bron="Stb.2005-254" effect="structuurwijziging" ondertekening_bron="2005-05-12" publicatie_bron="2005-05-24" publicatie_iwt="2005-05-24" status="goed">
+  <kop>
+    <nr status="officieel">Eerste</nr>
+    <label>Boek</label>
+    <titel status="officieel">Algemene bepalingen</titel>
+  </kop>
+        <titeldeel bwb-ng-variabel-deel="/BoekEerste/TiteldeelI" stam-id="3012193" versie-id="20931192" id="C30574771" label-id="2962454" inwerking="2014-07-01" label="Titel I" bron="Stb.2013-484" effect="structuurwijziging" ondertekening_bron="2013-11-27" publicatie_bron="2013-12-06" publicatie_iwt="2014-03-14" status="goed">
+  <kop>
+    <label>Titel</label>
+    <nr status="officieel">I</nr>
+    <titel status="officieel"> Omvang van de werking van de strafwet</titel>
+  </kop>
+<artikel bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel1" stam-id="3012103" versie-id="4670952" id="C33365631" label-id="2962364" inwerking="1886-09-01" label="Artikel 1" bron="Stb.1881-35" effect="nieuwe-regeling" ondertekening_bron="1881-03-03" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">1</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel1/Lid1" label-id="2962364L1">
+    <lidnr status="officieel">1</lidnr>
+    <al> Geen feit is strafbaar dan uit kracht van een daaraan voorafgegane wettelijke strafbepaling.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0001854&amp;boek=Eerste&amp;titeldeel=I&amp;artikel=1&amp;lid=1&amp;z=2026-07-01&amp;g=2026-07-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel1/Lid2" label-id="2962364L2">
+    <lidnr status="officieel">2</lidnr>
+    <al> Bij verandering in de wetgeving na het tijdstip waarop het feit begaan is, worden de voor de verdachte gunstigste bepalingen toegepast.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0001854&amp;boek=Eerste&amp;titeldeel=I&amp;artikel=1&amp;lid=2&amp;z=2026-07-01&amp;g=2026-07-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0001854&amp;artikel=1&amp;g=2026-07-01" onderdeel="artikel=1" korte-verwijzing="1.0:c:BWBR0001854&amp;artikel=1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0001854&amp;boek=Eerste&amp;titeldeel=I&amp;artikel=1&amp;z=2026-07-01&amp;g=2026-07-01" onderdeel="artikel=1" korte-verwijzing="jci1.3:c:BWBR0001854&amp;artikel=1"/></jcis></meta-data></artikel>
+<artikel bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4" stam-id="3012133" versie-id="30662912" id="C44006401" label-id="2962394" inwerking="2025-05-15" label="Artikel 4" bron="Stb.2025-76" effect="wijziging" ondertekening_bron="2025-03-21" publicatie_bron="2025-03-26" publicatie_iwt="2025-04-18" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">4</nr>
+  </kop>
+  <al>De Nederlandse strafwet is toepasselijk op ieder die zich buiten Nederland schuldig maakt:</al>
+  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeela">
+      <li.nr>a.</li.nr>
+      <al>aan een van de misdrijven omschreven in de <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=I&amp;artikel=92&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelI/Artikel92">artikelen 92 tot en met 96</intref>, <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=I&amp;artikel=97a&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelI/Artikel97a">97a</intref>, <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=I&amp;artikel=98&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelI/Artikel98">98 tot en met 98d</intref>, <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=I&amp;artikel=105&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelI/Artikel105">105</intref> en <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=II&amp;artikel=108&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelII/Artikel108">108 tot en met 110</intref>;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeelb">
+      <li.nr>b.</li.nr>
+      <al>aan een van de misdrijven omschreven in de <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=V&amp;artikel=131&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelV/Artikel131">artikelen 131 tot en met 134</intref> en <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=VIII&amp;artikel=189&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelVIII/Artikel189">189</intref>, indien het strafbare feit of het misdrijf waarvan in die artikelen wordt gesproken, een misdrijf is als onder a bedoeld;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeelc">
+      <li.nr>c.</li.nr>
+      <al>aan een van de misdrijven omschreven in de <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=X&amp;artikel=208&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelX/Artikel208">artikelen 208 tot en met 214</intref> en <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XI&amp;artikel=216&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXI/Artikel216">216 tot en met 223</intref>;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeeld">
+      <li.nr>d.</li.nr>
+      <al>aan een van de misdrijven omschreven in de <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XII&amp;artikel=225&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXII/Artikel225">artikelen 225 tot en met 227b</intref> en <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XII&amp;artikel=232&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXII/Artikel232">232</intref> indien het strafbare feit is gepleegd tegen een Nederlandse overheidsinstelling;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeele">
+      <li.nr>e.</li.nr>
+      <al>aan een van de misdrijven omschreven in de <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XXIX&amp;artikel=381&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXXIX/Artikel381">artikelen 381 tot en met 385b</intref>, <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XXIX&amp;artikel=409&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXXIX/Artikel409">409</intref> en <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=XXIX&amp;artikel=410&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelXXIX/Artikel410">410</intref> of aan de overtreding omschreven in <intref doc="jci1.3:c:BWBR0001854&amp;boek=Derde&amp;titeldeel=III&amp;artikel=446a&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekDerde/TiteldeelIII/Artikel446a">artikel 446a</intref>;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/BoekEerste/TiteldeelI/Artikel4/Onderdeelf">
+      <li.nr>f.</li.nr>
+      <al>aan het misdrijf omschreven in <intref doc="jci1.3:c:BWBR0001854&amp;boek=Tweede&amp;titeldeel=IX&amp;artikel=207a&amp;z=2026-07-01&amp;g=2026-07-01" bwb-id="BWBR0001854" bwb-ng-variabel-deel="/BoekTweede/TiteldeelIX/Artikel207a">artikel 207a</intref>.</al>
+    </li>
+  </lijst>
+</artikel>
+        </titeldeel>
+        <titeldeel bwb-ng-variabel-deel="/BoekEerste/TiteldeelII" stam-id="3012973" versie-id="18931592" id="C26419151" label-id="2963234" inwerking="2011-11-17" label="Titel II" bron="Stb.2011-545" effect="structuurwijziging" ondertekening_bron="2011-11-17" publicatie_bron="2011-11-25" publicatie_iwt="2011-11-25" status="goed">
+  <kop>
+    <label>Titel</label>
+    <nr status="officieel">II</nr>
+    <titel status="officieel">Straffen</titel>
+  </kop>
+<artikel bwb-ng-variabel-deel="/BoekEerste/TiteldeelII/Artikel11" stam-id="3012233" versie-id="23970882" id="C37503311" label-id="2962494" inwerking="2020-01-01" label="Artikel 11" bron="Stb.2017-82" effect="vervallen" ondertekening_bron="2017-02-22" publicatie_bron="2017-03-09" publicatie_iwt="2019-12-24" status="vervallen">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">11</nr>
+  </kop>
+<al><redactie type="vervanging">Vervallen</redactie></al></artikel>
+        </titeldeel>
+      </boek>
+    </wettekst>
+  </wet-besluit>
+</wetgeving></toestand>
