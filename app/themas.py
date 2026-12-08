@@ -55,7 +55,7 @@ def _find(nodes: list[dict], nr: str) -> dict | None:
 
 
 def _leden(html: str) -> set[str]:
-    return set(re.findall(r'class="x-lidnr">\s*([^<\s]+)\s*<', html or ""))
+    return set(re.findall(r'class="x-lidnr"[^>]*>\s*([^<\s]+)\s*<', html or ""))
 
 
 def _wet(bwb: str, reg: dict | None) -> dict:
