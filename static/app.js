@@ -386,7 +386,7 @@ async function viewHome(params) {
   const q0 = params.get("q") || "";
   let tab = params.get("tab") === "themas" ? "themas" : params.get("tab") === "wetboeken" ? "wetboeken" : homeTab();
   main.innerHTML = `<section class="hero">
-      <h1>Zoek in de wet</h1>
+      <h1 class="sr">Zoek in de wet</h1>
       <div class="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
         <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"></div>
       <div class="searchopts">

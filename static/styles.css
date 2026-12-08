@@ -85,7 +85,7 @@ button { cursor: pointer; }
 .banner a { color: inherit; font-weight: 600; }
 
 /* ------------------------------------------------------------------ home */
-.hero { max-width: 760px; margin: 56px auto 28px; text-align: center; }
+.hero { max-width: 760px; margin: 40px auto 24px; text-align: center; }
 .hero h1 { font: 600 clamp(2rem, 4.5vw, 2.9rem)/1.1 var(--law); color: var(--ink); margin: 0 0 22px; letter-spacing: -.01em; }
 .bigsearch { position: relative; }
 .bigsearch svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
