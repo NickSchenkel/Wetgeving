@@ -96,8 +96,14 @@ def build(out: Path, conn=None) -> dict:
     for f in STATIC.iterdir():
         if f.is_file() and f.name != "config.js":
             shutil.copy2(f, out / "static" / f.name)
-    shutil.copy2(STATIC / "index.html", out / "index.html")
     built = now_iso()
+    # Elke publicatie eigen bestandsversies, zodat een browser nooit oude app.js/styles.css combineert
+    # met nieuwe data (GitHub Pages laat bestanden 10 minuten cachen).
+    v = "".join(c for c in built if c.isdigit())[:14]
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for f in ("static/styles.css", "static/config.js", "static/app.js"):
+        html = html.replace(f'"{f}"', f'"{f}?v={v}"')
+    (out / "index.html").write_text(html, encoding="utf-8")
     (out / "static" / "config.js").write_text(
         f"window.WG_STATIC = {json.dumps({'base': 'data/', 'build': built})};\n", encoding="utf-8")
     (out / ".nojekyll").write_text("")  # GitHub Pages: map 'static' en '_'-bestanden niet overslaan

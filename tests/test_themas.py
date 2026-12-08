@@ -55,3 +55,5 @@ def test_statische_export_bevat_themas(client, conn, tmp_path):  # noqa: F811
     assert {t["id"] for t in overzicht} == {t["id"] for t in themas.load()["themas"]}
     t = json.loads(gzip.decompress((out / "data" / "t" / "fouilleren.json.gz").read_bytes()))
     assert t["onderdelen"] and (out / "static" / "themas.json").exists()
+    html = (out / "index.html").read_text()
+    assert 'static/app.js?v=' in html and 'static/styles.css?v=' in html and 'static/config.js?v=' in html
