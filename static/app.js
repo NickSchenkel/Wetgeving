@@ -784,10 +784,13 @@ async function viewRegeling(bwb, params) {
   // Tabblad bijwerken. Zonder expliciet artikel/versie: verder waar je was.
   const explicit = params.get("pad") || params.get("art") || params.get("label") || params.get("datum");
   const resumePad = !explicit && prev?.pad && !prev.label ? prev.pad : null;
+  // Plek in het tabje meteen invullen (niet leeg tot de scroll-spy hem weer vindt: dat gaf geknipper)
+  const pad = params.get("pad") || resumePad || prev?.pad || null;
+  const artNode = params.get("art") ? findArt(nodes, params.get("art")) : null;
+  const plek = posOf(nodes, artNode?.path || pad) || { nr: prev?.nr || null, plek: prev?.plek || null };
   touchRecent({ bwb, afk: reg.afkorting || "", naam: title,
                 label: v.staat === "geldend" && v.actueel ? null : v.label,
-                pad: params.get("pad") || resumePad || prev?.pad || null,
-                nr: params.get("pad") ? null : prev?.nr || null, plek: params.get("pad") ? null : prev?.plek || null });
+                pad: artNode?.path || pad, ...plek });
 
   const geldig = v.staat === "geldend";
   const stateBadge = geldig ? badge("b-geldend", `Geldend sinds ${nl(v.geldig_van)}`)
@@ -874,13 +877,18 @@ function jumpTo(path, flash = true) {
   setHashQuiet("/" + parts.join("/"), { label: params.get("label"), datum: params.get("datum"), pad: path });
 }
 
-const rememberPos = debounce((bwb, r, nodes, path) => {
-  const n = nodes.find((x) => x.path === path);
-  if (!n) return;
+// Wat het tabje toont voor een plek in het wetboek: artikelnummer, of anders de naam van het onderdeel
+function posOf(nodes, path) {
+  const n = path && nodes.find((x) => x.path === path);
+  if (!n) return null;
   const parent = nodes.find((x) => x.path === n.parent_path);
-  touchRecent({ bwb, pad: path, nr: n.type === "artikel" ? n.nr : null,
-                plek: n.kind === "container" ? (n.label || n.kop) : (n.type === "artikel" ? null : (n.label || UNIT_NAME[n.type] || parent?.label)),
-                label: r.versie.staat === "geldend" && r.versie.actueel ? null : r.versie.label });
+  return { nr: n.type === "artikel" ? n.nr : null,
+           plek: n.kind === "container" ? (n.label || n.kop) : (n.type === "artikel" ? null : (n.label || UNIT_NAME[n.type] || parent?.label)) };
+}
+const rememberPos = debounce((bwb, r, nodes, path) => {
+  const p = posOf(nodes, path);
+  if (!p) return;
+  touchRecent({ bwb, pad: path, ...p, label: r.versie.staat === "geldend" && r.versie.actueel ? null : r.versie.label });
 }, 400);
 
 function wireWetboek(bwb, r, nodes) {
