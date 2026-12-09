@@ -74,6 +74,17 @@ def test_omzetting_houdt_alle_tekst_en_geeft_paden():
     assert paths["/Deel"].kind == "unit" and paths["/Deel"].plain == "Deel"
 
 
+def test_oudere_bestanden_met_deel_en_onbekende_omhulling():
+    # Versies uit 2016-2017 gebruiken <deel> voor hoofdstukken; elk element met een kop is structuur
+    xml = V72.replace(b"<regeling-tekst><hoofdstuk>", b"<regeling-tekst><deel>", 1).replace(
+        b"</artikel></hoofdstuk><hoofdstuk>", b"</artikel></deel><hoofdstuk>", 1)
+    xml = xml.replace(b"<sub-paragraaf>", b"<onbekend>").replace(b"</sub-paragraaf>", b"</onbekend>")
+    p = parser.parse_toestand(xml)
+    paths = {n.path for n in p.nodes}
+    assert {n.path: n.kind for n in p.nodes}["/Hoofdstuk3/Afdeling3/Paragraaf3.1"] == "container"
+    assert "/Hoofdstuk1/Artikel1:1" in paths and "/Hoofdstuk3/Afdeling3/Paragraaf3.1/Artikel3:10" in paths
+
+
 def test_sru_versies_en_geldigheid():
     total, exprs = cvdr.parse_sru(("<searchRetrieveResponse xmlns='http://www.loc.gov/zing/srw/'><numberOfRecords>2"
                                    "</numberOfRecords><records>" + sru_record(5, "2017-01-01", "2017-01-01", "2016-12-22")

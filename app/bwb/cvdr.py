@@ -28,7 +28,8 @@ from .repository import Expression, Manifest
 
 LOKAAL_URL = "https://lokaleregelgeving.overheid.nl"
 ID_RE = re.compile(r"^CVDR\d+$")
-STRUCT = {"hoofdstuk", "afdeling", "paragraaf", "sub-paragraaf", "artikel", "bijlage"}
+STRUCT = {"boek", "deel", "titeldeel", "hoofdstuk", "afdeling", "sub-afdeling", "paragraaf", "sub-paragraaf",
+          "artikel", "bijlage"}
 NADRUK = {"cursief": "cur", "vet": "vet", "onderstreept": "ondlijn"}
 SRU_NS = {"srw": "http://www.loc.gov/zing/srw/", "dcterms": "http://purl.org/dc/terms/"}
 
@@ -171,7 +172,9 @@ def to_toestand(root):
                 typ = NADRUK[c.tag]
                 c.tag = "nadruk"
                 c.set("type", typ)
-            elif c.tag in STRUCT:
+            elif c.tag in STRUCT or c.find("kop") is not None:  # alles met een eigen kop is structuur
+                if c.tag not in STRUCT and c.find(".//artikel") is not None:
+                    c.tag = "divisie"  # onbekende omhulling met artikelen: container voor de parser
                 seg = _segment(c)
                 kop = c.find("kop")
                 if seg and c.tag != "artikel" and not re.search(r"\d", seg) and kop is not None and not "".join(
