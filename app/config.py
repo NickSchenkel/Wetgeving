@@ -60,6 +60,7 @@ POLITIE_WETTEN = [
     ("BWBR0038936", "BADGV", "Besluit alcohol, drugs en geneesmiddelen in het verkeer", "Grenswaarden alcohol, drugs en geneesmiddelen in het verkeer"),
     ("BWBR0002458", "Alcoholwet", "Alcoholwet", "Verkoop en schenken van alcohol"),
     ("BWBR0024649", "Wth", "Wet tijdelijk huisverbod", "Tijdelijk huisverbod bij huiselijk geweld"),
+    ("BWBR0040635", "Wvggz", "Wet verplichte geestelijke gezondheidszorg", "Crisismaatregel, zorgmachtiging en verplichte zorg"),
     ("BWBR0022463", "Wpg", "Wet politiegegevens", "Verwerken van politiegegevens"),
     ("BWBR0011823", "Vw 2000", "Vreemdelingenwet 2000", "Toezicht op vreemdelingen"),
     ("BWBR0002063", "WED", "Wet op de economische delicten", "Economische delicten"),
