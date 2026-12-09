@@ -664,10 +664,22 @@ function togglePin(bwb, nr) {
   const i = list.findIndex((p) => pinKey(p.bwb, p.nr) === pinKey(bwb, nr));
   if (i >= 0) list.splice(i, 1);
   else if (list.length >= PIN_MAX) return false;
-  else list.push({ bwb, nr: String(nr), t: Date.now() });
+  else { list.push({ bwb, nr: String(nr), t: Date.now() }); pinsUndo = null; }
   savePins(list);
   return true;
 }
+// Alles in één keer losmaken; tot je iets nieuws vastzet kun je dat ongedaan maken
+let pinsUndo = null;
+function clearPins() { const list = loadPins(); if (!list.length) return; pinsUndo = list; savePins([]); }
+function undoClear() { if (pinsUndo) { savePins(pinsUndo); pinsUndo = null; } }
+const undoHtml = () => pinsUndo ? `<p class="pd-undo">${pinsUndo.length} artikel${pinsUndo.length === 1 ? "" : "en"} losgemaakt. <button type="button" data-undo-clear>Ongedaan maken</button></p>` : "";
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-clear-pins]")) clearPins();
+  else if (e.target.closest("[data-undo-clear]")) undoClear();
+  else return;
+  if (drawerOpen()) renderDrawer();
+  if ($("#pgrid")) { $("#pgrid").innerHTML = ""; viewVastgezet(); }
+});
 const pinBtn = (bwb, nr, cls = "") => {
   const on = isPinned(bwb, nr);
   return `<button type="button" class="pin-toggle ${cls}" data-pin="${esc(bwb)}" data-pin-nr="${esc(nr)}" aria-pressed="${on}">`
@@ -678,7 +690,8 @@ const pinBtn = (bwb, nr, cls = "") => {
 function renderPinState() {
   const n = loadPins().length;
   const b = $("#pinbtn");
-  if (b) { b.hidden = !n; $("#pincount").textContent = n; b.setAttribute("aria-label", `Vastgezet, ${n} artikel${n === 1 ? "" : "en"}`); }
+  $$("[data-clear-pins]").forEach((x) => (x.hidden = !n));
+  if (b) { b.hidden = !n && !drawerOpen(); $("#pincount").textContent = n; b.setAttribute("aria-label", `Vastgezet, ${n} artikel${n === 1 ? "" : "en"}`); }
   $$("[data-pin]").forEach((x) => {
     const on = isPinned(x.dataset.pin, x.dataset.pinNr);
     x.setAttribute("aria-pressed", on);
@@ -732,14 +745,14 @@ function closeDrawer() {
   const d = $("#pindrawer");
   d.classList.remove("open");
   document.documentElement.classList.remove("no-scroll");
-  const done = () => { d.hidden = true; };
+  const done = () => { d.hidden = true; renderPinState(); };
   matchMedia("(prefers-reduced-motion: reduce)").matches ? done() : setTimeout(done, 200);
   drawerReturn?.focus?.();
 }
 async function renderDrawer() {
   const pins = loadPins();
   const box = $("#pd-list");
-  if (!pins.length) { box.innerHTML = `<p class="pd-empty">Zet een artikel vast met de knop Vastzetten bij het artikel. Het blijft hier staan, ook als je naar een ander wetboek gaat.</p>`; return; }
+  if (!pins.length) { box.innerHTML = undoHtml() || `<p class="pd-empty">Zet een artikel vast met de knop Vastzetten bij het artikel. Het blijft hier staan, ook als je naar een ander wetboek gaat.</p>`; return; }
   box.innerHTML = pins.map((p) => {
     const k = pinKey(p.bwb, p.nr), open = !drawerClosed.has(k);
     return `<section class="pd-item${open ? " open" : ""}" data-key="${esc(k)}" style="--wc:${wetColor(p.bwb)}">
@@ -786,10 +799,12 @@ async function viewVastgezet() {
   document.title = "Vastgezet — Wetgeving";
   const pins = loadPins();
   if (!$("#pgrid")) main.innerHTML = `<div class="page-h vz-h"><h1>Vastgezet</h1>
-      <p>Je vastgezette artikelen naast elkaar, steeds in de geldende tekst. Sleep een artikel aan het greepje om de volgorde te veranderen.</p></div>
+      <p>Je vastgezette artikelen naast elkaar, steeds in de geldende tekst. Sleep een artikel aan het greepje om de volgorde te veranderen.</p>
+      <button type="button" class="btn vz-clear" data-clear-pins hidden>Alles losmaken</button></div>
     <div class="pgrid" id="pgrid"></div>`;
   const grid = $("#pgrid");
-  if (!pins.length) { grid.innerHTML = `<div class="pd-empty vz-empty"><p>Nog niets vastgezet. Open een wetboek of thema en kies Vastzetten bij een artikel.</p><a class="btn" href="#/">Naar wetboeken</a></div>`; return; }
+  renderPinState();
+  if (!pins.length) { grid.innerHTML = undoHtml() ? `<div class="vz-empty">${undoHtml()}</div>` : `<div class="pd-empty vz-empty"><p>Nog niets vastgezet. Open een wetboek of thema en kies Vastzetten bij een artikel.</p><a class="btn" href="#/">Naar wetboeken</a></div>`; return; }
   grid.innerHTML = pins.map((p) => `<article class="pcard" data-key="${esc(pinKey(p.bwb, p.nr))}" style="--wc:${wetColor(p.bwb)}">
       <header class="pc-head"><button type="button" class="grip" aria-label="Verplaats artikel ${esc(p.nr)} (pijltjestoetsen)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg></button>

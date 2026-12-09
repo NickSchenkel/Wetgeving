@@ -493,3 +493,10 @@ html.no-scroll { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .pd-panel, .pindrawer { transition: none; } }
 .narrow-only { display: none; }
 @media (max-width: 860px) { .wide-only { display: none; } .narrow-only { display: inline; } }
+.pd-clear { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: .88rem; padding: 6px 10px; border-radius: 8px; }
+.pd-clear:hover { background: var(--hover); color: var(--err); }
+.pd-clear:not([hidden]) + .pd-all { margin-left: 0; }
+.pd-undo { margin: 4px 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--text); }
+.pd-undo button { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; text-decoration: underline; text-underline-offset: 2px; }
+.vz-h { position: relative; }
+.vz-clear { margin-top: 4px; }
