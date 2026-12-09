@@ -87,11 +87,30 @@ def manifest_url(bwb_id: str) -> str:
 
 
 def toestand_url(bwb_id: str, ex: Expression) -> str:
-    return f"{REPO_URL}/{bwb_id}/{ex.label}/xml/{ex.item or f'{bwb_id}_{ex.label}.xml'}"
+    return _toestand_url(bwb_id, ex.label, ex.item)
+
+
+def _toestand_url(bwb_id: str, label: str, item: str | None = None) -> str:
+    return f"{REPO_URL}/{bwb_id}/{label}/xml/{item or f'{bwb_id}_{label}.xml'}"
 
 
 def fetch_manifest(bwb_id: str) -> Manifest:
     return parse_manifest(http.get(manifest_url(bwb_id), accept="application/xml").content)
+
+
+def fetch_manifest_if_changed(bwb_id: str, etag: str | None) -> tuple[Manifest | None, str | None]:
+    """Manifest ophalen met `If-None-Match`. Geeft (None, etag) als de server 304 antwoordt:
+    het manifest is dan byte voor byte gelijk aan het manifest dat we eerder verwerkten."""
+    r = http.get(manifest_url(bwb_id), accept="application/xml",
+                 headers={"If-None-Match": etag} if etag else None)
+    if r.status_code == 304:
+        return None, etag
+    return parse_manifest(r.content), r.headers.get("etag")
+
+
+def download_toestand(bwb_id: str, label: str) -> bytes:
+    """Het bronbestand zoals KOOP het nu aanbiedt, zonder controle (voor verify)."""
+    return http.get(_toestand_url(bwb_id, label), accept="application/xml").content
 
 
 class IntegrityError(RuntimeError):

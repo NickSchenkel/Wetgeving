@@ -1129,7 +1129,7 @@ async function viewStatus() {
       <div class="stat"><h3>Laatst bijgewerkt</h3><p>${lok ? nlTime(lok.finished) : "Nog niet"}</p>${s.gebouwd ? `<p class="hint" style="font-weight:400">Site gepubliceerd ${nlTime(s.gebouwd)}</p>` : ""}</div>
       <div class="stat"><h3>Volgende update</h3><p>${s.volgende_sync ? nlTime(s.volgende_sync) : s.statisch ? "Elke nacht (GitHub)" : "Via cron of handmatig"}</p></div>
       <div class="stat"><h3>In de database</h3><p>${s.aantallen.regelingen} regelingen, ${s.aantallen.versies} versies</p>${s.hash_niet_bevestigd ? `<p class="hint" style="font-weight:400">${s.hash_niet_bevestigd} oudere versies: hash van KOOP hoort bij een ander bestand; geladen na identiteits- en tekstcontrole.</p>` : ""}</div>
-      <div class="stat"><h3>Controles (7 dagen, probleem vanaf ${s.afwijking_drempel} verschillen)</h3><p style="font-weight:500;font-size:.92rem">Hash: ${sum("hash")}<br>Herparse: ${sum("reparse")}<br>wetten.overheid.nl: ${sum("wetten")}</p></div>
+      <div class="stat"><h3>Controles (7 dagen, probleem vanaf ${s.afwijking_drempel} verschillen)</h3><p style="font-weight:500;font-size:.92rem">Bronbestanden (SHA-512): ${sum("hash")}<br>Teksten (SHA-256): ${sum("texts")}<br>Herparse: ${sum("reparse")}<br>Opnieuw gedownload: ${sum("upstream")}<br>wetten.overheid.nl: ${sum("wetten")}</p></div>
     </div>
     <div id="themacheck"></div>
     <h2>Synchronisaties</h2>
@@ -1141,7 +1141,7 @@ async function viewStatus() {
     <tbody>${of("wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td><a href="#/r/${c.bwb_id}?${qs({ label: c.label, pad: c.path })}">${esc(c.bwb_id)} ${esc(c.path)}</a></td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td><td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Vergelijk</a>` : ""}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen steekproef.</td></tr>`}</tbody></table></div>
     <h2>Integriteit</h2>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Tijd</th><th>Controle</th><th>Versie</th><th>Resultaat</th><th>Toelichting</th></tr></thead>
-    <tbody>${s.controles.filter((c) => c.kind !== "wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td>${c.kind === "hash" ? "SHA-512" : "Herparse"}</td><td>${esc(c.bwb_id)} ${esc(c.label)}</td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen controles.</td></tr>`}</tbody></table></div>`;
+    <tbody>${s.controles.filter((c) => c.kind !== "wetten").slice(0, 30).map((c) => `<tr><td>${nlTime(c.created)}</td><td>${({ hash: "Bronbestanden (SHA-512)", texts: "Teksten (SHA-256)", reparse: "Herparse", upstream: "Opnieuw gedownload" })[c.kind] || esc(c.kind)}</td><td>${esc(c.bwb_id)} ${esc(c.label)}</td><td class="r-${c.result}">${esc(c.result)}</td><td>${esc(c.detail || "")}</td></tr>`).join("") || `<tr><td colspan="5">Nog geen controles.</td></tr>`}</tbody></table></div>`;
   getThemas().then((th) => {
     const probs = th.flatMap((t) => t.problemen.map((p) => `${t.titel}: ${p}`));
     const n = th.reduce((a, t) => a + t.artikelen, 0);

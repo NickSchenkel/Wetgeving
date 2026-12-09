@@ -109,6 +109,8 @@ class Settings:
     # Pas vanaf zoveel afwijkingen (7 dagen) geldt de steekproef als probleem
     afwijking_drempel: int = field(default_factory=lambda: _num("AFWIJKING_DREMPEL", 2))
     sample_enabled: bool = field(default_factory=lambda: _bool(os.getenv("SAMPLE_ENABLED", "1")))
+    # Per run zoveel al opgeslagen versies opnieuw downloaden en met de lokale kopie vergelijken
+    redownload_sample: int = field(default_factory=lambda: _num("REDOWNLOAD_SAMPLE", 3))
 
     # Waarschuwingen
     alert_webhook_url: str = field(default_factory=lambda: os.getenv("ALERT_WEBHOOK_URL", ""))

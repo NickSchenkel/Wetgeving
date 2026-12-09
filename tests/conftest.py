@@ -57,6 +57,8 @@ class FakeBWB:
         self.deleted_extra: set[str] = set()
         self.stale_manifest: set[str] = set()  # labels waarvoor het manifest een ánder (klein) bestand beschrijft
         self.requests: list[str] = []
+        self.silent_edit: set[str] = set()  # bestand bij KOOP gewijzigd, manifest niet
+        self.not_modified = 0               # aantal 304-antwoorden op het manifest
         self.modified_since: list[str] = [BWB]
 
     # ---------------------------------------------------------------- manifest
@@ -118,11 +120,18 @@ class FakeBWB:
             return httpx.Response(200, content=self.sru(request.url.params["query"]))
         if host == "repository.officiele-overheidspublicaties.nl":
             if path.endswith("/manifest.xml"):
-                return httpx.Response(200, content=self.manifest())
+                body = self.manifest()
+                etag = f'"{hashlib.sha256(body).hexdigest()[:16]}"'  # zoals nginx: wijzigt met de inhoud
+                if request.headers.get("if-none-match") == etag:
+                    self.not_modified += 1
+                    return httpx.Response(304, headers={"ETag": etag})
+                return httpx.Response(200, content=body, headers={"ETag": etag})
             label = path.split("/")[3]
             data = self.files.get(label)
             if data is None:
                 return httpx.Response(404)
+            if label in self.silent_edit:
+                data = data.replace(b"Geen feit", b"Geen enkel feit")
             if label in self.tamper:
                 data = data.replace(b"Geen feit", b"Geen  feit!")
             return httpx.Response(200, content=data)
@@ -143,6 +152,7 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "scope", [BWB])
     monkeypatch.setattr(settings, "sample_size", 3)
+    monkeypatch.setattr(settings, "redownload_sample", 2)
     monkeypatch.setattr(settings, "download_concurrency", 2)
     sent = []
     monkeypatch.setattr(alerts, "send", lambda title, text, level="error": sent.append((level, title, text)))

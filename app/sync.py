@@ -3,8 +3,10 @@
 Dagelijks (delta):
 1. SRU: welke regelingen hebben sinds de laatste geslaagde sync (min. overlap) een
    gewijzigde/nieuwe toestand? Plus: regelingen binnen scope die nog ontbreken.
-2. Periodiek (FULL_RECONCILE_DAYS): álle manifesten binnen scope nalopen, zodat
-   niets gemist wordt als de SRU-index achterloopt.
+   Is de scope een lijst, dan worden daarnaast álle manifesten binnen scope opgevraagd
+   met `If-None-Match`; een ongewijzigd manifest kost dan alleen een 304.
+2. Periodiek (FULL_RECONCILE_DAYS): álle manifesten binnen scope onvoorwaardelijk
+   nalopen, zodat niets gemist wordt als de SRU-index achterloopt.
 3. Per regeling het manifest vergelijken met de database:
    - nieuwe of gewijzigde expressie (andere SHA-512) → downloaden, hash controleren,
      parsen (met tekstinvariant), atomair vervangen;
@@ -33,7 +35,7 @@ log = logging.getLogger("sync")
 
 class RunStats:
     def __init__(self):
-        self.regelingen = self.nieuw = self.bijgewerkt = self.ingetrokken = 0
+        self.regelingen = self.nieuw = self.bijgewerkt = self.ingetrokken = self.ongewijzigd = 0
         self.errors: list[tuple[str, str | None, str]] = []
 
 
@@ -103,12 +105,28 @@ def check_identity(bwb_id: str, ex: repository.Expression, parsed: parser.Parsed
         raise IdentityError(f"XML-identificatie {parsed.vast_deel} past niet bij {ex.label}")
 
 
-def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, with_metadata: bool = True) -> None:
-    manifest = repository.fetch_manifest(bwb_id)
+def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, with_metadata: bool = True,
+                  conditional: bool = False) -> None:
+    """conditional=True: sla de regeling over als het manifest sinds de vorige, foutloze
+    verwerking niet is gewijzigd (ETag). Alleen als er niets openstaat voor deze regeling."""
+    exists = conn.execute("SELECT manifest_etag FROM regelingen WHERE bwb_id=?", (bwb_id,)).fetchone()
+    etag = None
+    if conditional and exists and exists["manifest_etag"] and not conn.execute(
+            "SELECT 1 FROM toestanden WHERE bwb_id=? AND deleted=0 AND (status!='ok' OR error IS NOT NULL)"
+            " LIMIT 1", (bwb_id,)).fetchone():
+        etag = exists["manifest_etag"]
+    manifest, new_etag = repository.fetch_manifest_if_changed(bwb_id, etag)
+    if manifest is None:
+        with db.transaction(conn):
+            conn.execute("UPDATE regelingen SET laatst_gecontroleerd=? WHERE bwb_id=?", (now_iso(), bwb_id))
+            recompute_actueel(conn, bwb_id)  # zichtperiodes hangen af van vandaag
+        stats.regelingen += 1
+        stats.ongewijzigd += 1
+        return
     if manifest.bwb_id != bwb_id:
         raise ValueError(f"Manifest hoort bij {manifest.bwb_id}, verwacht {bwb_id}")
+    errors_before = len(stats.errors)
 
-    exists = conn.execute("SELECT 1 FROM regelingen WHERE bwb_id=?", (bwb_id,)).fetchone()
     meta = None
     if with_metadata or not exists:
         try:
@@ -207,6 +225,9 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
 
     with db.transaction(conn):
         recompute_actueel(conn, bwb_id)
+        # ETag alleen bewaren als alles uit dit manifest is verwerkt; anders volgende keer opnieuw
+        conn.execute("UPDATE regelingen SET manifest_etag=? WHERE bwb_id=?",
+                     (new_etag if len(stats.errors) == errors_before else None, bwb_id))
     stats.regelingen += 1
 
 
@@ -226,12 +247,14 @@ def run(kind: str = "delta", ids: list[str] | None = None, conn: sqlite3.Connect
     conn.commit()
     status, message = "ok", ""
     try:
-        targets = _targets(conn, kind, ids)
+        targets, changed = _targets(conn, kind, ids)
         log.info("Sync %s: %d regelingen te controleren", kind, len(targets))
         conn.execute("UPDATE sync_runs SET totaal=? WHERE id=?", (len(targets), run_id))
         for i, bwb_id in enumerate(sorted(targets), 1):
             try:
-                sync_regeling(conn, bwb_id, stats)
+                # Niet door SRU gemeld: manifest alleen verwerken als het gewijzigd is
+                quiet = changed is not None and bwb_id not in changed
+                sync_regeling(conn, bwb_id, stats, with_metadata=not quiet, conditional=quiet)
             except Exception as e:  # noqa: BLE001
                 msg = f"{type(e).__name__}: {e}"
                 log.error("Regeling %s mislukt: %s", bwb_id, msg)
@@ -243,7 +266,7 @@ def run(kind: str = "delta", ids: list[str] | None = None, conn: sqlite3.Connect
             db.kv_set(conn, "last_full_reconcile", today().isoformat())
         with db.transaction(conn):
             removed = db.gc_texts(conn)
-        log.info("Opgeruimd: %d ongebruikte teksten", removed)
+        log.info("Opgeruimd: %d ongebruikte teksten; %d manifesten ongewijzigd (304)", removed, stats.ongewijzigd)
         if stats.errors:
             status = "partial"
             message = f"{len(stats.errors)} fout(en); eerste: {stats.errors[0][2][:300]}"
@@ -283,19 +306,22 @@ def last_ok_start(conn) -> str | None:
     return row["started"] if row else None
 
 
-def _targets(conn, kind: str, ids: list[str] | None) -> set[str]:
+def _targets(conn, kind: str, ids: list[str] | None) -> tuple[set[str], set[str] | None]:
+    """Geeft (te controleren regelingen, door SRU als gewijzigd gemelde regelingen).
+    Het tweede is None als alle manifesten onvoorwaardelijk verwerkt moeten worden."""
     if ids:
-        return set(ids)
+        return set(ids), None
     scope = _scope_ids(conn)
     known = {r["bwb_id"] for r in conn.execute("SELECT bwb_id FROM regelingen")}
     if kind == "full" or (kind == "delta" and _reconcile_due(conn)):
         if scope is not None:
-            return scope
-        return sru.all_ids() | known
+            return scope, None
+        return sru.all_ids() | known, None
     # delta
     last = last_ok_start(conn)
     since = (date.fromisoformat(last[:10]) if last else today()) - timedelta(days=settings.delta_overlap_days)
     changed = sru.changed_since(since)
     if scope is not None:
-        return (changed & scope) | (scope - known)
-    return changed
+        # Hele scope, elke dag: wat SRU niet meldt, wordt via de ETag van het manifest bewaakt
+        return scope, changed
+    return changed, changed

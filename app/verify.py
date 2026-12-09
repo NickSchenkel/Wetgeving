@@ -1,10 +1,12 @@
 """Automatische controles na elke sync.
 
-1. hash     — opgeslagen bronbestanden opnieuw hashen (SHA-512) en vergelijken met het manifest.
-2. reparse  — opgeslagen bronbestand opnieuw parsen; tekst moet gelijk zijn aan de database.
-3. wetten   — steekproef: artikeltekst vergelijken met wetten.overheid.nl.
+1. hash     — álle opgeslagen bronbestanden opnieuw hashen (SHA-512).
+2. texts    — álle teksten in de database: SHA-256 van het XML-fragment opnieuw berekenen.
+3. reparse  — steekproef: bronbestand opnieuw parsen; tekst en HTML moeten gelijk zijn aan de database.
+4. upstream — steekproef: versie opnieuw bij KOOP downloaden en vergelijken met de lokale kopie.
+5. wetten   — steekproef: artikeltekst vergelijken met wetten.overheid.nl.
 
-Over (3): wetten.overheid.nl staat achter een bot-challenge (Anubis). Deze app
+Over (5): wetten.overheid.nl staat achter een bot-challenge (Anubis). Deze app
 omzeilt die NIET. We sturen een herkenbare User-Agent, respecteren robots.txt en
 een crawl-delay, en als de challenge verschijnt wordt de controle als
 'geblokkeerd' vastgelegd (geen 'ok'!). De statuspagina toont dan per artikel een
@@ -16,13 +18,14 @@ from __future__ import annotations
 import hashlib
 import logging
 import sqlite3
+import time
 from datetime import date
 from urllib import robotparser
 
 from lxml import html as lhtml
 
 from . import alerts, db, sync
-from .bwb import http, parser
+from .bwb import http, parser, repository
 from .config import WETTEN_URL, now_iso, settings, today
 
 log = logging.getLogger("verify")
@@ -38,42 +41,145 @@ def _record(conn, run_id, kind, row, result, detail="", path=None, url=None):
          path, result, detail[:2000], url))
 
 
-def _sample_toestanden(conn, n: int):
-    return conn.execute(
-        "SELECT * FROM toestanden WHERE status='ok' AND deleted=0 AND actueel=1"
-        " ORDER BY random() LIMIT ?", (n,)).fetchall()
+def _ok_toestanden(conn, n: int | None = None):
+    """Alle opgeslagen versies (ook historische en eerdere publicaties), of een steekproef van n."""
+    sql = "SELECT * FROM toestanden WHERE status='ok' AND deleted=0"
+    if n is None:
+        return conn.execute(sql + " ORDER BY bwb_id, label").fetchall()
+    return conn.execute(sql + " ORDER BY random() LIMIT ?", (n,)).fetchall()
 
 
-def check_integrity(conn: sqlite3.Connection, run_id=None, n: int = 20) -> dict:
+def _nl(seconds: float) -> str:
+    return f"{seconds:.1f}".replace(".", ",") + " s"
+
+
+def check_hashes(conn: sqlite3.Connection, run_id=None) -> dict:
+    """SHA-512 van élk opgeslagen bronbestand tegen de hash die bij het opslaan is vastgelegd.
+    Afwijkingen worden per versie vastgelegd; het totaal in één regel."""
     res = {"ok": 0, "afwijking": 0, "fout": 0}
-    for row in _sample_toestanden(conn, n):
+    t0 = time.perf_counter()
+    for row in _ok_toestanden(conn):
         data = sync.read_raw(row["bwb_id"], row["label"])
         if data is None:
             _record(conn, run_id, "hash", row, "fout", "Bronbestand ontbreekt lokaal")
             res["fout"] += 1
-            continue
-        actual = hashlib.sha512(data).hexdigest()
-        expected = row["hash_lokaal"] or row["hashcode"]
-        if actual != expected:
+        elif hashlib.sha512(data).hexdigest() != (row["hash_lokaal"] or row["hashcode"]):
             _record(conn, run_id, "hash", row, "afwijking", "Opgeslagen bronbestand is gewijzigd of beschadigd")
             res["afwijking"] += 1
+        else:
+            res["ok"] += 1
+    res["seconden"] = round(time.perf_counter() - t0, 1)
+    if res["ok"]:
+        _record(conn, run_id, "hash", None, "ok",
+                f"{res['ok']} bronbestanden gelijk aan de opgeslagen SHA-512 ({_nl(res['seconden'])})")
+    log.info("Hashcontrole: %s", res)
+    conn.commit()
+    return res
+
+
+def check_texts(conn: sqlite3.Connection, run_id=None, max_records: int = 50) -> dict:
+    """Elke tekst in de database is opgeslagen onder de SHA-256 van zijn XML-fragment.
+    Opnieuw berekenen laat zien of er in SQLite zelf iets is gewijzigd of beschadigd."""
+    res = {"ok": 0, "afwijking": 0}
+    t0 = time.perf_counter()
+    bad = []
+    for r in conn.execute("SELECT id, hash, xml FROM texts"):
+        if hashlib.sha256(r["xml"].encode()).hexdigest() == r["hash"]:
+            res["ok"] += 1
+        else:
+            bad.append(r["id"])
+    res["afwijking"] = len(bad)
+    for text_id in bad[:max_records]:
+        node = conn.execute(
+            "SELECT s.bwb_id, s.label, n.path FROM nodes n JOIN toestanden s ON s.id=n.toestand_id"
+            " WHERE n.text_id=? ORDER BY s.actueel DESC, s.geldig_van DESC LIMIT 1", (text_id,)).fetchone()
+        _record(conn, run_id, "texts", node, "afwijking",
+                f"Tekst {text_id} in de database past niet meer bij zijn SHA-256", node["path"] if node else None)
+    res["seconden"] = round(time.perf_counter() - t0, 1)
+    if res["ok"]:
+        _record(conn, run_id, "texts", None, "ok",
+                f"{res['ok']} teksten gelijk aan hun SHA-256 ({_nl(res['seconden'])})")
+    log.info("Tekstcontrole: %s", res)
+    conn.commit()
+    return res
+
+
+def check_reparse(conn: sqlite3.Connection, run_id=None, n: int = 20) -> dict:
+    """Steekproef: bronbestand opnieuw parsen; tekst én HTML moeten gelijk zijn aan de database."""
+    res = {"ok": 0, "afwijking": 0, "fout": 0}
+    for row in _ok_toestanden(conn, n):
+        data = sync.read_raw(row["bwb_id"], row["label"])
+        if data is None or hashlib.sha512(data).hexdigest() != (row["hash_lokaal"] or row["hashcode"]):
+            continue  # al gemeld door check_hashes; herparsen van een beschadigd bestand zegt niets
+        try:
+            parsed = parser.parse_toestand(data)
+        except Exception as e:  # noqa: BLE001
+            _record(conn, run_id, "reparse", row, "fout", f"{type(e).__name__}: {e}")
+            res["fout"] += 1
             continue
-        _record(conn, run_id, "hash", row, "ok",
-                "" if row["integriteit"] != "identiteit" else
-                "KOOP-hash hoort bij een ander bestand; identiteit en tekst gecontroleerd")
-        # reparse: database moet exact overeenkomen met het bronbestand
-        parsed = parser.parse_toestand(data)
-        stored = {r["path"]: r["plain"] for r in conn.execute(
-            "SELECT n.path, t.plain FROM nodes n JOIN texts t ON t.id=n.text_id WHERE n.toestand_id=?",
+        stored = {r["path"]: (r["plain"], r["html"]) for r in conn.execute(
+            "SELECT n.path, t.plain, t.html FROM nodes n JOIN texts t ON t.id=n.text_id WHERE n.toestand_id=?",
             (row["id"],))}
-        fresh = {nd.path: nd.plain for nd in parsed.nodes if nd.kind in {"unit", "container"}}
+        fresh = {nd.path: (nd.plain, nd.html) for nd in parsed.nodes if nd.kind in {"unit", "container"}}
         if stored != fresh:
             diff = sorted(set(stored) ^ set(fresh)) or [p for p in fresh if stored.get(p) != fresh[p]]
             _record(conn, run_id, "reparse", row, "afwijking", f"Verschil in: {', '.join(diff[:5])}")
             res["afwijking"] += 1
         else:
-            _record(conn, run_id, "reparse", row, "ok")
+            _record(conn, run_id, "reparse", row, "ok",
+                    "" if row["integriteit"] != "identiteit" else
+                    "KOOP-hash hoort bij een ander bestand; identiteit en tekst gecontroleerd")
             res["ok"] += 1
+    conn.commit()
+    return res
+
+
+def check_integrity(conn: sqlite3.Connection, run_id=None, n: int = 20) -> dict:
+    """Lokale controles: alle bronbestanden (SHA-512), alle teksten (SHA-256) en een
+    herparse-steekproef van n versies."""
+    hashes, texts, reparse = check_hashes(conn, run_id), check_texts(conn, run_id), check_reparse(conn, run_id, n)
+    return {"ok": hashes["ok"],
+            "afwijking": hashes["afwijking"] + texts["afwijking"] + reparse["afwijking"],
+            "fout": hashes["fout"] + reparse["fout"],
+            "bestanden": hashes, "teksten": texts, "herparse": reparse}
+
+
+def _sample_upstream(conn, n: int):
+    """Helft versies waarvoor KOOP geen bruikbare hash levert (grootste risico), rest willekeurig."""
+    base = "SELECT * FROM toestanden WHERE status='ok' AND deleted=0"
+    ident = conn.execute(base + " AND integriteit='identiteit' ORDER BY random() LIMIT ?", ((n + 1) // 2,)).fetchall()
+    seen = {r["id"] for r in ident}
+    rest = [r for r in conn.execute(base + " ORDER BY random() LIMIT ?", (n * 2,)).fetchall() if r["id"] not in seen]
+    return (ident + rest)[:n]
+
+
+def check_upstream(conn: sqlite3.Connection, run_id=None, n: int | None = None) -> dict:
+    """Steekproef: al opgeslagen versies opnieuw bij KOOP downloaden en met de lokale kopie
+    vergelijken. Vangt een bestand dat bij KOOP wijzigt terwijl het manifest gelijk blijft.
+    Een afwijking wordt gemeld en nooit stilzwijgend overschreven."""
+    n = settings.redownload_sample if n is None else n
+    res = {"ok": 0, "afwijking": 0, "fout": 0}
+    if n <= 0:
+        return res
+    for row in _sample_upstream(conn, n):
+        url = repository.manifest_url(row["bwb_id"])
+        try:
+            data = repository.download_toestand(row["bwb_id"], row["label"])
+        except http.FetchError as e:
+            _record(conn, run_id, "upstream", row, "fout", str(e), url=url)
+            res["fout"] += 1
+            continue
+        if hashlib.sha512(data).hexdigest() == (row["hash_lokaal"] or row["hashcode"]):
+            _record(conn, run_id, "upstream", row, "ok", url=url)
+            res["ok"] += 1
+            continue
+        _record(conn, run_id, "upstream", row, "afwijking",
+                f"Bestand bij KOOP ({len(data)} bytes) is anders dan de opgeslagen kopie. Niet overschreven; "
+                "de volgende sync leest het manifest opnieuw en laadt de versie als ook de hash daar is gewijzigd.",
+                url=url)
+        # Manifest de volgende keer onvoorwaardelijk ophalen (geen 304 op de oude ETag)
+        conn.execute("UPDATE regelingen SET manifest_etag=NULL WHERE bwb_id=?", (row["bwb_id"],))
+        res["afwijking"] += 1
     conn.commit()
     return res
 
@@ -234,10 +340,13 @@ def run_all(conn: sqlite3.Connection | None = None, run_id=None) -> dict:
     conn = conn or db.connect()
     db.init(conn)
     integ = check_integrity(conn, run_id)
+    up = check_upstream(conn, run_id)
     wet = check_wetten(conn, run_id)
     problems = []
     if integ["afwijking"] or integ["fout"]:
         problems.append(f"Integriteit: {integ['afwijking']} afwijking(en), {integ['fout']} fout(en)")
+    if up["afwijking"]:
+        problems.append(f"KOOP: {up['afwijking']} opnieuw gedownloade versie(s) wijken af van de opgeslagen kopie")
     recent = conn.execute("SELECT count(*) FROM checks WHERE kind='wetten' AND result='afwijking'"
                           " AND created >= datetime('now', '-7 day')").fetchone()[0]
     if wet["afwijking"] and recent >= settings.afwijking_drempel:
@@ -254,5 +363,5 @@ def run_all(conn: sqlite3.Connection | None = None, run_id=None) -> dict:
     conn.commit()
     if own:
         conn.close()
-    return {"integriteit": integ, "wetten": wet}
+    return {"integriteit": integ, "upstream": up, "wetten": wet}
 

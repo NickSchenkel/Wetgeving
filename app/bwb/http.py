@@ -41,12 +41,14 @@ class FetchError(RuntimeError):
 
 
 def get(url: str, *, params: dict | None = None, accept: str | None = None,
-        retries: int = 4, http: httpx.Client | None = None) -> httpx.Response:
+        retries: int = 4, http: httpx.Client | None = None,
+        headers: dict | None = None) -> httpx.Response:
     """GET met exponentiële backoff bij netwerkfouten, 429 en 5xx.
 
     Andere 4xx-fouten worden direct teruggegeven: opnieuw proberen helpt dan niet.
+    Een 304 (bij `If-None-Match`) is geen fout en komt gewoon terug.
     """
-    headers = {"Accept": accept} if accept else {}
+    headers = {**(headers or {}), **({"Accept": accept} if accept else {})}
     own = http is None
     c = http or client()
     try:

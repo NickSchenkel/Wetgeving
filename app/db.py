@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS regelingen (
     datum_inwerkingtreding TEXT,
     datum_intrekking TEXT,
     manifest_gegenereerd TEXT,
-    laatst_gecontroleerd TEXT
+    laatst_gecontroleerd TEXT,
+    manifest_etag TEXT                      -- ETag van het laatst volledig verwerkte manifest
 );
 
 CREATE TABLE IF NOT EXISTS toestanden (
@@ -127,7 +128,7 @@ CREATE TABLE IF NOT EXISTS checks (
     id INTEGER PRIMARY KEY,
     created TEXT NOT NULL,
     run_id INTEGER,
-    kind TEXT NOT NULL,          -- hash | reparse | wetten
+    kind TEXT NOT NULL,          -- hash | texts | reparse | upstream | wetten
     bwb_id TEXT,
     label TEXT,
     path TEXT,
@@ -155,6 +156,7 @@ MIGRATIONS = [
     ("toestanden", "integriteit", "TEXT"),
     ("toestanden", "hash_lokaal", "TEXT"),
     ("sync_runs", "totaal", "INTEGER"),
+    ("regelingen", "manifest_etag", "TEXT"),
 ]
 
 

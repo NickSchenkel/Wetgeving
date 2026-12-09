@@ -17,10 +17,10 @@ Basiswettenbestand (BWB) van KOOP:
 | Letterlijke brontekst | De parser voegt niets toe en laat niets weg. Bij elke import wordt gecontroleerd dat alle tekst uit `<wetgeving>` (zonder meta-data), op witruimte na, teken voor teken in de opgeslagen eenheden staat, en dat de HTML-weergave exact dezelfde tekst bevat. Wijkt iets af, dan faalt de import van die versie en blijft de vorige staan. Ook tikfouten uit de bron blijven staan (zie test `dorsalisen`). Redactionele tekst van KOOP (`<redactie>`, bv. „Vervallen”) wordt als zodanig gemarkeerd. |
 | Link en versiedatum | Elk artikel toont „Bron op wetten.overheid.nl” (de JCI-permalink uit de XML), de publicatie in Staatsblad/Staatscourant (link naar officielebekendmakingen.nl als KOOP die meelevert) en de geldigheidsperiode van de versie. Het complete bronbestand is op te vragen via „XML (SHA-512 gecontroleerd)” en per artikel via „Toon XML”. |
 | Alle versies met geldigheidsdatums | Alle expressies uit het manifest worden opgeslagen, inclusief herziene publicaties (`_1`, `_2`, …) en door KOOP ingetrokken versies (`_deleted="true"`). Per regeling een tijdbalk, een versiekeuze, „geldend op datum” en een tabel met alle versies (geldigheids- en zichtperiode). Per artikel een historie met perioden van gelijke tekst. |
-| Dagelijkse sync met waarschuwing | Ingebouwde planner (standaard 05:40) of cron/systemd. Delta via SRU (`dcterms.modified`, met 3 dagen overlap) plus wekelijks alle manifesten binnen scope. Downloads worden met de SHA-512 uit het manifest gecontroleerd. Bij een mislukte of gedeeltelijke run: banner in de app, `/api/health` geeft 503, en optioneel webhook en/of e-mail. Een uurlijkse controle waarschuwt ook als de sync helemaal niet draait. |
+| Dagelijkse sync met waarschuwing | Ingebouwde planner (standaard 05:40) of cron/systemd. Delta via SRU (`dcterms.modified`, met 3 dagen overlap). Bij een selectie van regelingen wordt daarnaast elke dag van élke regeling het manifest opgevraagd met `If-None-Match`: ongewijzigd kost dat alleen een 304, gewijzigd (andere SHA-512 bij een versie) wordt de versie opnieuw geladen, ook als SRU niets meldt. Wekelijks worden alle manifesten onvoorwaardelijk nagelopen. Downloads worden met de SHA-512 uit het manifest gecontroleerd. Bij een mislukte of gedeeltelijke run: banner in de app, `/api/health` geeft 503, en optioneel webhook en/of e-mail. Een uurlijkse controle waarschuwt ook als de sync helemaal niet draait. |
 | Structuur behouden | Boeken, delen, hoofdstukken, titels, afdelingen, paragrafen, artikelen, leden, onderdelen, bijlagen (met tabellen) en afbeeldingen. Paden en ankers volgen `bwb-ng-variabel-deel`, net als wetten.overheid.nl. Artikelnummers worden overal als tekst opgeslagen („7a”, „6:3:3”, „1.2”) en nooit als getal gesorteerd; de volgorde is de documentvolgorde. |
 | Vervallen/toekomstig gelabeld | Vervallen artikelen en structuuronderdelen („Vervallen per …”) worden standaard niet in zoekresultaten getoond (wel met „Ook vervallen artikelen”). Toekomstige versies zijn gemarkeerd. In de geldende versie krijgen artikelen die in de eerstvolgende toekomstige versie wijzigen of vervallen een label, en nieuwe artikelen worden apart vermeld. |
-| Steekproef tegen wetten.overheid.nl | Na elke sync: (1) SHA-512 van opgeslagen bronbestanden opnieuw controleren, (2) bronbestanden opnieuw parsen en vergelijken met de database, (3) een steekproef van geldende artikelen (helft recent gewijzigd) tekstueel vergelijken met wetten.overheid.nl. Zie de kanttekening hieronder. |
+| Steekproef tegen wetten.overheid.nl | Na elke sync: (1) SHA-512 van álle opgeslagen bronbestanden opnieuw controleren, ook van historische versies, (2) van álle teksten in de database de SHA-256 van het XML-fragment opnieuw berekenen, (3) een steekproef van bronbestanden opnieuw parsen en tekst en HTML vergelijken met de database, (4) een steekproef van al opgeslagen versies opnieuw bij KOOP downloaden en vergelijken met de lokale kopie (`REDOWNLOAD_SAMPLE`, de helft versies waarvoor KOOP geen bruikbare hash levert); een verschil wordt gemeld en niet overschreven, (5) een steekproef van geldende artikelen (helft recent gewijzigd) tekstueel vergelijken met wetten.overheid.nl. Zie de kanttekening hieronder. |
 | Disclaimer | Onderaan elke pagina en in de API-antwoorden. |
 
 ### Kanttekening bij de steekproef tegen wetten.overheid.nl
@@ -28,14 +28,14 @@ Basiswettenbestand (BWB) van KOOP:
 wetten.overheid.nl staat achter een bot-controle (Anubis). **De app omzeilt die niet.** De steekproef stuurt een
 herkenbare User-Agent (zet `CONTACT_EMAIL`), respecteert robots.txt en wacht 30 seconden tussen verzoeken. Krijgt
 hij de bot-controle te zien, dan wordt de controle als **geblokkeerd** vastgelegd (nooit als „ok”) en stopt hij.
-Op de statuspagina staat per artikel een link om zelf te vergelijken. De hash- en herparse-controles draaien altijd.
+Op de statuspagina staat per artikel een link om zelf te vergelijken. De hash-, herparse- en herdownloadcontroles draaien altijd.
 Wil je de automatische vergelijking laten werken, vraag KOOP dan om je server toe te laten.
 
 ## Gratis online (GitHub Pages)
 
 De map `.github/workflows/publiceer.yml` laat GitHub elke nacht:
 1. de wetten bijwerken uit het BWB (de database van de vorige nacht wordt in de Actions-cache bewaard),
-2. alle controles draaien (SHA-512, herparse, steekproef),
+2. alle controles draaien (SHA-512, SHA-256, herparse, herdownload, steekproef),
 3. een statische versie van de app bouwen (`python -m app.cli build-static`) en publiceren op GitHub Pages.
 
 Er draait dan geen server: de site bestaat uit gecomprimeerde JSON-bestanden en zoeken gebeurt in de browser.
@@ -89,6 +89,7 @@ Alle instellingen staan in `.env.example`. De belangrijkste:
 - `BWB_SCOPE`: komma-gescheiden BWB-id's of `all`. Een BWB-id vind je in de URL op wetten.overheid.nl.
 - `SYNC_TIME`: tijdstip van de dagelijkse sync (Nederlandse tijd).
 - `STALE_AFTER_HOURS`: na hoeveel uur zonder geslaagde sync de app waarschuwt.
+- `REDOWNLOAD_SAMPLE`: hoeveel opgeslagen versies per run opnieuw bij KOOP worden gedownload ter controle (standaard 3, 0 = uit).
 - `ALERT_WEBHOOK_URL`: krijgt `{"title","text","level"}` als JSON-POST; werkt met o.a. ntfy, Slack- of Teams-webhooks.
 - `SMTP_*`, `ALERT_EMAIL_TO`: waarschuwing per e-mail.
 
