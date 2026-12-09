@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from . import alerts, db
-from .bwb import parser, repository, sru
+from .bwb import cvdr, parser, repository, sru
 from .bwb.http import FetchError
 from .config import now_iso, settings, today
 
@@ -110,12 +110,18 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
     """conditional=True: sla de regeling over als het manifest sinds de vorige, foutloze
     verwerking niet is gewijzigd (ETag). Alleen als er niets openstaat voor deze regeling."""
     exists = conn.execute("SELECT manifest_etag FROM regelingen WHERE bwb_id=?", (bwb_id,)).fetchone()
+    lokaal = cvdr.is_cvdr(bwb_id)  # lokale regelgeving: versies uit de CVDR-zoekservice, geen manifest
     etag = None
+    if lokaal:
+        conditional = False
     if conditional and exists and exists["manifest_etag"] and not conn.execute(
             "SELECT 1 FROM toestanden WHERE bwb_id=? AND deleted=0 AND (status!='ok' OR error IS NOT NULL)"
             " LIMIT 1", (bwb_id,)).fetchone():
         etag = exists["manifest_etag"]
-    manifest, new_etag = repository.fetch_manifest_if_changed(bwb_id, etag)
+    if lokaal:
+        manifest, new_etag = cvdr.fetch_manifest(bwb_id), None
+    else:
+        manifest, new_etag = repository.fetch_manifest_if_changed(bwb_id, etag)
     if manifest is None:
         with db.transaction(conn):
             conn.execute("UPDATE regelingen SET laatst_gecontroleerd=? WHERE bwb_id=?", (now_iso(), bwb_id))
@@ -128,7 +134,7 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
     errors_before = len(stats.errors)
 
     meta = None
-    if with_metadata or not exists:
+    if (with_metadata or not exists) and not lokaal:
         try:
             meta = sru.metadata(bwb_id)
         except FetchError as e:  # metadata is bijzaak; tekst komt uit de repository
@@ -156,12 +162,12 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
             in_manifest.add(ex.label)
             row = existing.get(ex.label)
             fields = (ex.geldig_van, ex.geldig_tot, ex.zicht_van, ex.zicht_tot, ex.volgnummer,
-                      ex.laatste_wijziging, ex.size)
+                      ex.laatste_wijziging, ex.size, ex.item if lokaal else None)
             if row is None:
                 conn.execute(
                     "INSERT INTO toestanden (bwb_id, label, geldig_van, geldig_tot, zicht_van, zicht_tot,"
-                    " volgnummer, laatste_wijziging, size, hashcode, deleted, status)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    " volgnummer, laatste_wijziging, size, bron_url, hashcode, deleted, status)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (bwb_id, ex.label, *fields, ex.hashcode, int(ex.deleted),
                      "pending" if not ex.deleted else "ok"))
                 if not ex.deleted:
@@ -169,13 +175,14 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
                 continue
             conn.execute(
                 "UPDATE toestanden SET geldig_van=?, geldig_tot=?, zicht_van=?, zicht_tot=?, volgnummer=?,"
-                " laatste_wijziging=?, size=? WHERE id=?", (*fields, row["id"]))
+                " laatste_wijziging=?, size=?, bron_url=? WHERE id=?", (*fields, row["id"]))
             if ex.deleted:
                 if not row["deleted"]:
                     conn.execute("UPDATE toestanden SET deleted=1 WHERE id=?", (row["id"],))
                     conn.execute("DELETE FROM nodes WHERE toestand_id=?", (row["id"],))
                     stats.ingetrokken += 1
-            elif row["deleted"] or row["status"] != "ok" or row["hashcode"] != ex.hashcode:
+            elif row["deleted"] or row["status"] != "ok" or row["hashcode"] != ex.hashcode or (
+                    lokaal and row["laatste_wijziging"] != ex.laatste_wijziging):  # CVDR: geen hash
                 to_download.append(ex)
         for label, row in existing.items():
             if label not in in_manifest and not row["deleted"]:
@@ -185,7 +192,7 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
 
     def fetch(ex):
         try:
-            data, integ = repository.fetch_toestand(bwb_id, ex)
+            data, integ = cvdr.fetch_toestand(ex) if lokaal else repository.fetch_toestand(bwb_id, ex)
             parsed = parser.parse_toestand(data)
             check_identity(bwb_id, ex, parsed)
             return ex, data, parsed, integ, None
@@ -217,7 +224,8 @@ def sync_regeling(conn: sqlite3.Connection, bwb_id: str, stats: RunStats, *, wit
                     conn.execute(
                         "UPDATE regelingen SET citeertitel=COALESCE(?, citeertitel),"
                         " intitule=COALESCE(?, intitule), soort=COALESCE(soort, ?) WHERE bwb_id=?",
-                        (parsed.citeertitel, parsed.intitule, parsed.soort, bwb_id))
+                        (parsed.citeertitel or (parsed.intitule if lokaal else None), parsed.intitule,
+                         parsed.soort, bwb_id))
             if was_ok:
                 stats.bijgewerkt += 1
             else:

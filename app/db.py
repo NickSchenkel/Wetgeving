@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS toestanden (
     error TEXT,
     downloaded_at TEXT,
     raw_path TEXT,
-    integriteit TEXT,                       -- sha512 | identiteit (KOOP-hash past niet bij het bestand)
+    integriteit TEXT,                       -- sha512 | identiteit (KOOP-hash past niet bij het bestand) | geen-hash (CVDR)
     hash_lokaal TEXT,                       -- SHA-512 van het opgeslagen bestand (lokale corruptie)
     UNIQUE (bwb_id, label)
 );
@@ -157,6 +157,7 @@ MIGRATIONS = [
     ("toestanden", "hash_lokaal", "TEXT"),
     ("sync_runs", "totaal", "INTEGER"),
     ("regelingen", "manifest_etag", "TEXT"),
+    ("toestanden", "bron_url", "TEXT"),       # alleen CVDR: URL van het XML-bestand (geen vast patroon)
 ]
 
 

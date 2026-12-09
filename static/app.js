@@ -70,7 +70,10 @@ function crc32(str) {
   for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
+const isLokaal = (bwb) => /^CVDR\d+$/.test(bwb || "");
+const bronSite = (bwb) => (isLokaal(bwb) ? "lokaleregelgeving.overheid.nl" : "wetten.overheid.nl");
 const wettenUrl = (bwb, label, path, jci) => {
+  if (isLokaal(bwb)) return `https://lokaleregelgeving.overheid.nl/${bwb}/${label.split("_")[1]}`;
   if (jci) return `https://wetten.overheid.nl/${jci}`;
   const [d, n] = label.split("_");
   return `https://wetten.overheid.nl/${bwb}/${d}/${n}${path && !path.includes("#") ? path : ""}`;
@@ -226,9 +229,9 @@ async function staticApi(path) {
   let m;
   if (p === "/api/status") return sStatus();
   if (p === "/api/regelingen") return (await sMeta()).regelingen;
-  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})\/versies$/))) return (await sVersies(m[1])).map(withStaat);
-  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})\/historie$/))) return sHistorie(m[1], params.get("pad"));
-  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7})$/))) return sRegeling(m[1], params.get("label"), params.get("datum"));
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7}|CVDR\d+)\/versies$/))) return (await sVersies(m[1])).map(withStaat);
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7}|CVDR\d+)\/historie$/))) return sHistorie(m[1], params.get("pad"));
+  if ((m = p.match(/^\/api\/regeling\/(BWB[RV]\d{7}|CVDR\d+)$/))) return sRegeling(m[1], params.get("label"), params.get("datum"));
   if (p === "/api/zoek") return sZoek(params);
   if (p === "/api/resolve") return sResolve(params.get("jci"));
   if (p === "/api/themas") return sFetch("themas.json");
@@ -553,10 +556,11 @@ function focusLeden(card) {
   const want = (card.dataset.leden || "").split(",").filter(Boolean);
   if (!want.length) return;
   const leden = $$(".law .x-lid", card).filter((l) => !l.parentElement.closest(".x-lid"));
-  const rest = leden.filter((l) => !want.includes(($(".x-lidnr", l)?.textContent || "").trim()));
+  const lidNr = (l) => ($(".x-lidnr", l)?.textContent || "").trim().replace(/\.$/, "");
+  const rest = leden.filter((l) => !want.includes(lidNr(l)));
   if (!rest.length || rest.length === leden.length) return;
   rest.forEach((l) => l.classList.add("rest"));
-  const nrs = rest.map((l) => ($(".x-lidnr", l)?.textContent || "").trim());
+  const nrs = rest.map(lidNr);
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "tc-more";
   btn.textContent = `Toon hele artikel (ook ${ledenTekst(nrs)})`;
@@ -667,7 +671,7 @@ function articleGridHtml(nodes) {
   const topOf = (n) => { let x = n; while (x.parent_path && byPath.get(x.parent_path)) x = byPath.get(x.parent_path); return x === n ? null : x; };
   let out = "", lastParent, lastTop;
   for (const n of nodes) {
-    if (n.kind !== "unit") continue;
+    if (n.kind !== "unit" || n.type === "kopregel") continue;  // kopregel: losse kop zonder nummer (CVDR)
     const top = topOf(n);
     if (top && top !== lastTop && top.kind === "container") {
       out += `<div class="ag-h" data-for="${esc(top.path)}"${top.status === "vervallen" ? " data-verv hidden" : ""}>${esc(top.label || top.kop || "")}${top.titel ? ` <span>${esc(top.titel)}</span>` : ""}</div>`;
@@ -719,7 +723,7 @@ function unitHtml(n, r) {
       <span class="badges">${b.join("")}${sinds}</span></div>
     <div class="law">${n.html || ""}</div>
     <div class="u-tools">
-      <a href="${esc(n.wetten_url)}" target="_blank" rel="noopener" title="Dezelfde tekst op wetten.overheid.nl">Bron</a>
+      <a href="${esc(n.wetten_url)}" target="_blank" rel="noopener" title="Dezelfde tekst op ${bronSite(r.regeling?.bwb_id)}">Bron</a>
       ${bron ? `<a href="${esc(bron.url)}" target="_blank" rel="noopener" title="Officiële publicatie">${esc(bron.label)}</a>` : ""}
       <a href="#/r/${r.regeling.bwb_id}/historie?pad=${encodeURIComponent(n.path)}">Historie</a>
       <button type="button" data-xml="${esc(n.path)}">XML</button>
@@ -939,7 +943,18 @@ function wireWetboek(bwb, r, nodes) {
       const xml = await fetch(src).then((x) => (x.ok ? x.text() : ""), () => "");
       if (!xml) { box.innerHTML = `<p class="hint"><a href="${esc(r.versie.bron_xml_url)}" target="_blank" rel="noopener">Open het bronbestand bij KOOP</a></p>`; return; }
       const d = new DOMParser().parseFromString(xml, "application/xml");
-      const el = d.querySelector(`[bwb-ng-variabel-deel="${CSS.escape(xb.dataset.xml)}"]:not(intref):not(extref)`);
+      let el = d.querySelector(`[bwb-ng-variabel-deel="${CSS.escape(xb.dataset.xml)}"]:not(intref):not(extref)`);
+      if (!el && isLokaal(bwb)) {
+        // CVDR-bestanden hebben geen paden: zoek het artikel op nummer
+        const nr = (xb.dataset.xml.split("/").pop() || "").replace(/^[A-Za-z]+/, "");
+        const clean = (t) => (t || "").replace(/\s+/g, "").replace(/[.:]+$/, "");
+        el = [...d.getElementsByTagNameNS("*", "artikel")].find((a) => {
+          const kop = [...a.children].find((c) => c.localName === "kop");
+          const n = kop && [...kop.children].find((c) => c.localName === "nr");
+          const l = kop && [...kop.children].find((c) => c.localName === "label");
+          return clean(n?.textContent) === nr || clean(l?.textContent).replace(/^[A-Za-z]+/, "") === nr;
+        }) || null;
+      }
       box.innerHTML = el ? `<pre>${esc(new XMLSerializer().serializeToString(el))}</pre>` : `<p class="hint">Fragment niet gevonden.</p>`;
       return;
     }
@@ -1074,8 +1089,8 @@ async function openVersions(bwb, cur) {
   $(".sheet .body").innerHTML = `
     <div class="datepick"><label for="vdate">Tekst geldend op</label><input type="date" id="vdate" value="${today()}"></div>
     <ol class="vlist">${live.map((v) => `<li class="${v.staat}${cur && v.label === cur.label ? " cur" : ""}"><a href="#/r/${bwb}?label=${encodeURIComponent(v.label)}">
-      <span>${periode(v.geldig_van, v.geldig_tot)}<span class="sub">${STAAT[v.staat]}${cur && v.label === cur.label ? ", deze versie" : ""}${v.integriteit === "identiteit" ? ", hash niet door KOOP bevestigd" : ""}</span></span></a></li>`).join("")}</ol>
-    ${cur ? `<p class="links"><a href="${esc(cur.wetten_url)}" target="_blank" rel="noopener">Deze versie op wetten.overheid.nl</a><a href="${ST ? esc(cur.bron_xml_url) : `/api/regeling/${bwb}/xml?label=${encodeURIComponent(cur.label)}`}" target="_blank" rel="noopener">Bronbestand (XML${ST ? ", bij KOOP" : ", SHA-512 gecontroleerd"})</a></p>` : ""}
+      <span>${periode(v.geldig_van, v.geldig_tot)}<span class="sub">${STAAT[v.staat]}${cur && v.label === cur.label ? ", deze versie" : ""}${v.integriteit === "identiteit" ? ", hash niet door KOOP bevestigd" : v.integriteit === "geen-hash" ? ", CVDR levert geen hash; identiteit gecontroleerd" : ""}</span></span></a></li>`).join("")}</ol>
+    ${cur ? `<p class="links"><a href="${esc(cur.wetten_url)}" target="_blank" rel="noopener">Deze versie op ${bronSite(bwb)}</a><a href="${ST ? esc(cur.bron_xml_url) : `/api/regeling/${bwb}/xml?label=${encodeURIComponent(cur.label)}`}" target="_blank" rel="noopener">Bronbestand (XML${ST ? ", bij KOOP" : ", SHA-512 gecontroleerd"})</a></p>` : ""}
     ${rest.length ? `<details><summary>Eerdere en ingetrokken publicaties (${rest.length})</summary>
       <p>Soms publiceert KOOP een herziene tekst voor een periode. Standaard zie je de nieuwste publicatie.</p>
       <table><thead><tr><th>Geldig</th><th>Gepubliceerd</th><th></th></tr></thead><tbody>${rest.map((v) => `<tr>
@@ -1101,7 +1116,7 @@ async function viewHistorie(bwb, params) {
     <ol class="periods">${ps.map((p) => `<li class="period ${p.staat}">
       <h3>${p.staat === "geldend" && p.geldig_tot.startsWith("9999") ? `Sinds ${nl(p.geldig_van)}` : periode(p.geldig_van, p.geldig_tot)} ${badge("b-" + p.staat, STAAT[p.staat])}${p.status === "vervallen" ? badge("b-vervallen", "Vervallen") : ""}${!p.aanwezig ? badge("b-vervallen", "Bestond niet in deze periode") : ""}</h3>
       ${p.aanwezig ? `<div class="doc"><div class="law">${p.html || esc(p.plain)}</div>
-        <div class="links"><a href="${esc(p.wetten_url)}" target="_blank" rel="noopener">Bron op wetten.overheid.nl</a>${(p.bronnen || []).filter((b) => b.url).map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}</a>`).join("")}</div></div>` : ""}
+        <div class="links"><a href="${esc(p.wetten_url)}" target="_blank" rel="noopener">Bron op ${bronSite(bwb)}</a>${(p.bronnen || []).filter((b) => b.url).map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}</a>`).join("")}</div></div>` : ""}
     </li>`).join("")}</ol>`;
   $$(".period", main).forEach((el, i) => setImages(el, bwb, ps[i].versies[ps[i].versies.length - 1]));
   window.scrollTo(0, 0);

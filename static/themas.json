@@ -198,16 +198,17 @@
   {
    "id": "overlast",
    "titel": "Overlast en openbare orde",
-   "samenvatting": "Baldadigheid, lastigvallen en geluidsoverlast, en de bevoegdheden van de burgemeester om de openbare orde te handhaven.",
+   "samenvatting": "Baldadigheid, lastigvallen, geluidsoverlast en regels uit de APV van Den Haag, en de bevoegdheden van de burgemeester om de openbare orde te handhaven.",
    "trefwoorden": [
     "burengerucht",
     "geluid",
     "hangjongeren",
     "noodbevel",
     "gebiedsverbod",
-    "baldadigheid"
+    "baldadigheid",
+    "APV"
    ],
-   "letop": "Veel overlastregels staan in de APV van de gemeente. Die zitten niet in het Basiswettenbestand en dus niet in deze app.",
+   "letop": "Overlastregels staan vaak in de APV van de gemeente. Alleen de APV van Den Haag staat in deze app; andere gemeenten hebben een eigen APV.",
    "onderdelen": [
     {
      "sectie": "Wat is strafbaar",
@@ -231,12 +232,29 @@
        "wet": "BWBR0001854",
        "nr": "141",
        "toelichting": "Openlijk in vereniging geweld plegen tegen personen of goederen."
+      },
+      {
+       "wet": "CVDR11313",
+       "nr": "2:48",
+       "leden": [
+        "1",
+        "3"
+       ],
+       "toelichting": "APV Den Haag: in een aangewezen gebied geen alcohol drinken of open drank bij je hebben (18+), en geen softdrugs gebruiken."
       }
      ]
     },
     {
      "sectie": "Bevoegdheden",
      "artikelen": [
+      {
+       "wet": "CVDR11313",
+       "nr": "2:1",
+       "leden": [
+        "2"
+       ],
+       "toelichting": "APV Den Haag: bij (dreigende) wanordelijkheden of een samenscholing moet iemand op bevel van de politie doorlopen of zich verwijderen."
+      },
       {
        "wet": "BWBR0005416",
        "nr": "172",

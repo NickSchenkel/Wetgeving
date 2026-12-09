@@ -127,8 +127,8 @@ def check_reparse(conn: sqlite3.Connection, run_id=None, n: int = 20) -> dict:
             res["afwijking"] += 1
         else:
             _record(conn, run_id, "reparse", row, "ok",
-                    "" if row["integriteit"] != "identiteit" else
-                    "KOOP-hash hoort bij een ander bestand; identiteit en tekst gecontroleerd")
+                    {"identiteit": "KOOP-hash hoort bij een ander bestand; identiteit en tekst gecontroleerd",
+                     "geen-hash": "CVDR levert geen hash; identiteit en tekst gecontroleerd"}.get(row["integriteit"], ""))
             res["ok"] += 1
     conn.commit()
     return res
@@ -162,9 +162,10 @@ def check_upstream(conn: sqlite3.Connection, run_id=None, n: int | None = None) 
     if n <= 0:
         return res
     for row in _sample_upstream(conn, n):
-        url = repository.manifest_url(row["bwb_id"])
+        url = row["bron_url"] or repository.manifest_url(row["bwb_id"])
         try:
-            data = repository.download_toestand(row["bwb_id"], row["label"])
+            data = (http.get(row["bron_url"], accept="application/xml").content if row["bron_url"]
+                    else repository.download_toestand(row["bwb_id"], row["label"]))
         except http.FetchError as e:
             _record(conn, run_id, "upstream", row, "fout", str(e), url=url)
             res["fout"] += 1
@@ -276,6 +277,7 @@ def sample_units(conn, n: int):
     base = ("SELECT n.*, n.label AS node_label, t.plain, s.bwb_id, s.label AS t_label FROM nodes n JOIN texts t ON t.id=n.text_id"
             " JOIN toestanden s ON s.id=n.toestand_id"
             " WHERE n.kind='unit' AND n.type='artikel' AND s.actueel=1 AND s.deleted=0 AND s.status='ok'"
+            " AND s.bwb_id NOT LIKE 'CVDR%'"  # lokale regelgeving staat niet op wetten.overheid.nl
             " AND s.geldig_van<=? AND s.geldig_tot>=?")
     recent = conn.execute(base + " AND n.inwerking >= date(?, '-60 day') ORDER BY random() LIMIT ?",
                           (t, t, t, (n + 1) // 2)).fetchall()

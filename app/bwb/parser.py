@@ -375,6 +375,12 @@ def parse_toestand(xml: bytes) -> ParsedToestand:
         root = etree.fromstring(xml)
     except etree.XMLSyntaxError as e:
         raise ParseError(f"Ongeldige XML: {e}") from e
+    if isinstance(root.tag, str) and etree.QName(root).localname == "cvdr":
+        from . import cvdr  # lokale regelgeving: eerst omzetten naar de toestandvorm
+        try:
+            root = cvdr.to_toestand(root)
+        except ValueError as e:
+            raise ParseError(str(e)) from e
     if root.tag != "toestand":
         raise ParseError(f"Onverwacht root-element: {root.tag}")
     bwb_id = root.get("bwb-id")
@@ -485,11 +491,15 @@ def bronnen_json(n: Node) -> str:
 
 
 def source_url(bwb_id: str, label: str) -> str:
+    """URL van het bronbestand bij KOOP (alleen BWB; voor CVDR staat de URL bij de versie)."""
     return f"{REPO_URL}/{bwb_id}/{label}/xml/{bwb_id}_{label}.xml"
 
 
 def wetten_url(bwb_id: str, label: str, path: str | None = None, jci: str | None = None) -> str:
-    """Link naar dezelfde versie (en evt. hetzelfde artikel) op wetten.overheid.nl."""
+    """Link naar dezelfde versie (en evt. hetzelfde artikel) op wetten.overheid.nl,
+    of voor lokale regelgeving (CVDR) naar de versie op lokaleregelgeving.overheid.nl."""
+    if bwb_id.startswith("CVDR"):
+        return f"https://lokaleregelgeving.overheid.nl/{bwb_id}/{label.rsplit('_', 1)[1]}"
     if jci:
         return f"{WETTEN_URL}/{jci}"
     datum, volg = label.rsplit("_", 1)

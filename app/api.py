@@ -20,12 +20,13 @@ from .config import BEKENDMAKINGEN_URL, REPO_URL, TZ, WET_INFO, settings, today
 
 log = logging.getLogger("api")
 STATIC = Path(__file__).resolve().parent.parent / "static"
-BWB_RE = re.compile(r"^BWB[RV]\d{7}$")
+BWB_RE = re.compile(r"^(BWB[RV]\d{7}|CVDR\d+)$")
 
 DISCLAIMER = (
     "Deze app toont geconsolideerde teksten uit het Basiswettenbestand (BWB) van KOOP, zoals ook "
-    "gepubliceerd op wetten.overheid.nl. Aan deze weergave kunnen geen rechten worden ontleend. "
-    "Alleen de bekendmaking in het Staatsblad, de Staatscourant of een ander officieel publicatieblad "
+    "gepubliceerd op wetten.overheid.nl, en gemeentelijke regels uit de CVDR (lokaleregelgeving.overheid.nl). "
+    "Aan deze weergave kunnen geen rechten worden ontleend. "
+    "Alleen de bekendmaking in het Staatsblad, de Staatscourant, het Gemeenteblad of een ander officieel publicatieblad "
     "is de officiële, rechtsgeldige versie (zie officielebekendmakingen.nl)."
 )
 
@@ -91,7 +92,7 @@ def _version_dict(t, ref: date | None = None) -> dict:
     d = dict(t)
     d["staat"] = _version_state(d, ref or today())
     d["wetten_url"] = wetten_url(d["bwb_id"], d["label"])
-    d["bron_xml_url"] = f"{REPO_URL}/{d['bwb_id']}/{d['label']}/xml/{d['bwb_id']}_{d['label']}.xml"
+    d["bron_xml_url"] = d.get("bron_url") or f"{REPO_URL}/{d['bwb_id']}/{d['label']}/xml/{d['bwb_id']}_{d['label']}.xml"
     d["herzien"] = not d["actueel"] and not d["deleted"]
     for k in ("raw_path", "hashcode", "hash_lokaal"):
         d.pop(k, None)

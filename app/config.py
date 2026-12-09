@@ -52,6 +52,7 @@ POLITIE_WETTEN = [
     ("BWBR0004825", "RVV 1990", "Reglement verkeersregels en verkeerstekens 1990", "Verkeersregels en verkeersborden"),
     ("BWBR0001941", "Opw", "Opiumwet", "Harddrugs, softdrugs en verboden handelingen"),
     ("BWBR0008804", "WWM", "Wet wapens en munitie", "Wapens, munitie en vergunningen"),
+    ("CVDR11313", "APV Den Haag", "Algemene plaatselijke verordening voor de gemeente Den Haag", "Openbare orde, overlast en evenementen in Den Haag (gemeentelijk)"),
     ("BWBR0031788", "Pw 2012", "Politiewet 2012", "Taak, organisatie en bevoegdheden van de politie"),
     ("BWBR0006589", "Ambtsinstructie", "Ambtsinstructie voor de politie, de Koninklijke marechaussee en andere opsporingsambtenaren", "Geweldgebruik, boeien en fouilleren"),
     ("BWBR0006297", "WID", "Wet op de identificatieplicht", "Identificatieplicht en geldige documenten"),
