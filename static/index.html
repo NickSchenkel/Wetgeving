@@ -21,10 +21,21 @@
   <div class="nav-inner">
     <a class="brand" href="#/" aria-label="Wetgeving, naar home"><span class="mark" aria-hidden="true">§</span><span class="brand-name">Wetgeving</span></a>
     <nav class="tabs" id="tabs" aria-label="Recente wetboeken" hidden></nav>
+    <button type="button" class="pinbtn" id="pinbtn" hidden aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5l4.5 4.5-3.5 1.5-3 3 .5 4-1.5 1.5-3-3L5 20l-1-1 4-4-3-3L6.5 10.5l4 .5 3-3z"/></svg>
+      <span class="pinlabel">Vastgezet</span><b id="pincount">0</b></button>
     <a class="statuspill" href="#/status" id="statuspill" aria-live="polite">Status</a>
   </div>
 </header>
 <main id="main" tabindex="-1"></main>
+<div class="pindrawer" id="pindrawer" hidden>
+  <aside class="pd-panel" role="dialog" aria-modal="true" aria-labelledby="pd-title">
+    <header class="pd-top"><h2 id="pd-title">Vastgezet</h2>
+      <a class="pd-all" href="#/vastgezet" data-close-drawer><span class="wide-only">Naast elkaar lezen</span><span class="narrow-only">Alles bekijken</span></a>
+      <button type="button" class="pd-close" aria-label="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="pd-list" id="pd-list"></div>
+  </aside>
+</div>
 <footer class="disclaimer">
   <p>Deze app toont geconsolideerde teksten uit het Basiswettenbestand (BWB) van KOOP, zoals ook gepubliceerd op
   wetten.overheid.nl, en gemeentelijke regels uit de CVDR (lokaleregelgeving.overheid.nl). Aan deze weergave kunnen geen rechten worden ontleend. Alleen de bekendmaking in het Staatsblad,

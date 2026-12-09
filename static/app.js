@@ -44,6 +44,7 @@ const withStaat = (v) => (v ? { ...v, staat: staatOf(v.geldig_van, v.geldig_tot)
 const sCache = new Map();
 
 async function sFetch(rel, { fresh = false, keep = true } = {}) {
+  if (ST.plain) rel = rel.replace(/\.gz$/, "");  // hosting zonder .gz (bv. de demo): zelfde data, ongecomprimeerd
   const url = ST.base + rel + (fresh ? `?t=${Date.now()}` : `?b=${encodeURIComponent(ST.build)}`);
   if (!fresh && sCache.has(url)) return sCache.get(url);
   const p = (async () => {
@@ -547,6 +548,7 @@ function themaArtHtml(a, w, t) {
       ${a.wetten_url ? `<a href="${esc(a.wetten_url)}" target="_blank" rel="noopener">Bron</a>` : ""}
       ${a.path ? `<a href="#/r/${a.wet}/historie?pad=${encodeURIComponent(a.path)}">Historie</a>` : ""}
       <button type="button" data-copy="${esc(key)}">Kopieer link</button>
+      ${a.html ? pinBtn(a.wet, a.nr) : ""}
     </footer>
   </article>`;
 }
@@ -649,6 +651,231 @@ async function viewThema(id, params) {
   else window.scrollTo(0, 0);
 }
 
+// ------------------------------------------------------------------ vastgezette artikelen
+// Per apparaat bewaard (localStorage). Een pin verwijst naar wetboek + artikelnummer en toont
+// altijd de geldende tekst. Volgorde = volgorde in de lijst (sleepbaar op #/vastgezet).
+const PIN_KEY = "wetgeving.pins.v1", PIN_MAX = 8;
+function loadPins() { try { return JSON.parse(localStorage.getItem(PIN_KEY)) || []; } catch (_) { return []; } }
+function savePins(list) { try { localStorage.setItem(PIN_KEY, JSON.stringify(list)); } catch (_) {} renderPinState(); }
+const pinKey = (bwb, nr) => `${bwb}|${String(nr).toLowerCase()}`;
+const isPinned = (bwb, nr) => loadPins().some((p) => pinKey(p.bwb, p.nr) === pinKey(bwb, nr));
+function togglePin(bwb, nr) {
+  const list = loadPins();
+  const i = list.findIndex((p) => pinKey(p.bwb, p.nr) === pinKey(bwb, nr));
+  if (i >= 0) list.splice(i, 1);
+  else if (list.length >= PIN_MAX) return false;
+  else list.push({ bwb, nr: String(nr), t: Date.now() });
+  savePins(list);
+  return true;
+}
+const pinBtn = (bwb, nr, cls = "") => {
+  const on = isPinned(bwb, nr);
+  return `<button type="button" class="pin-toggle ${cls}" data-pin="${esc(bwb)}" data-pin-nr="${esc(nr)}" aria-pressed="${on}">`
+    + `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5l4.5 4.5-3.5 1.5-3 3 .5 4-1.5 1.5-3-3L5 20l-1-1 4-4-3-3L6.5 10.5l4 .5 3-3z"/></svg>`
+    + `<span>${on ? "Vastgezet" : "Vastzetten"}</span></button>`;
+};
+// Alle knoppen en de teller in de topbalk bijwerken
+function renderPinState() {
+  const n = loadPins().length;
+  const b = $("#pinbtn");
+  if (b) { b.hidden = !n; $("#pincount").textContent = n; b.setAttribute("aria-label", `Vastgezet, ${n} artikel${n === 1 ? "" : "en"}`); }
+  $$("[data-pin]").forEach((x) => {
+    const on = isPinned(x.dataset.pin, x.dataset.pinNr);
+    x.setAttribute("aria-pressed", on);
+    const full = !on && n >= PIN_MAX;
+    x.querySelector("span").textContent = on ? "Vastgezet" : full ? `Vol (${PIN_MAX})` : "Vastzetten";
+    x.title = full ? `Je kunt ${PIN_MAX} artikelen vastzetten. Maak er eerst een los.` : on ? "Losmaken" : "Vastzetten";
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pin]");
+  if (!b) return;
+  e.preventDefault();
+  togglePin(b.dataset.pin, b.dataset.pinNr);
+});
+window.addEventListener("storage", (e) => { if (e.key === PIN_KEY) { renderPinState(); if (drawerOpen()) renderDrawer(); } });
+
+// Tekst van een vastgezet artikel: altijd uit de geldende versie
+async function pinArticle(p) {
+  const [r, ws] = await Promise.all([getRegeling(p.bwb, ""), getWetten().catch(() => [])]);
+  const w = (ws || []).find((x) => x.bwb_id === p.bwb) || {};
+  const n = r.versie ? findArt(r.nodes || [], p.nr) : null;
+  return { ...p, n, versie: r.versie, afk: w.afkorting || r.regeling?.afkorting || p.bwb,
+           naam: r.regeling?.citeertitel || w.naam || p.bwb };
+}
+const pinHead = (a) => `<span class="wt" style="--wc:${wetColor(a.bwb)}">${esc(a.afk)}</span>
+  <span class="ph-nr">Artikel ${esc(a.nr)}</span>${a.n?.titel && a.n.titel !== a.nr ? `<span class="ph-titel">${esc(a.n.titel)}</span>` : ""}`;
+const pinBody = (a) => a.n ? `<div class="law">${a.n.html || ""}</div>`
+  : `<p class="empty">Artikel ${esc(a.nr)} staat niet (meer) in de geldende tekst van ${esc(a.afk)}.</p>`;
+const pinLinks = (a) => `${a.n ? `<a href="#/r/${a.bwb}?${qs({ pad: a.n.path })}" data-close-drawer>Ga naar artikel</a>` : ""}
+  <button type="button" data-unpin="${esc(a.bwb)}" data-pin-nr="${esc(a.nr)}">Losmaken</button>`;
+document.addEventListener("click", (e) => {
+  const u = e.target.closest("[data-unpin]");
+  if (!u) return;
+  togglePin(u.dataset.unpin, u.dataset.pinNr);
+  if (drawerOpen()) renderDrawer();
+  if ($("#pgrid")) viewVastgezet();
+});
+
+// ---- Paneel: valt over de inhoud heen; alle artikelen uitgeklapt, los in te klappen
+const drawerClosed = new Set();  // artikelen die je zelf hebt ingeklapt (standaard alles uitgeklapt)
+let drawerReturn = null;
+const drawerOpen = () => !$("#pindrawer").hidden;
+function openDrawer() {
+  drawerReturn = document.activeElement;
+  $("#pindrawer").hidden = false;
+  document.documentElement.classList.add("no-scroll");
+  requestAnimationFrame(() => $("#pindrawer").classList.add("open"));
+  renderDrawer().then(() => $(".pd-close")?.focus());
+}
+function closeDrawer() {
+  const d = $("#pindrawer");
+  d.classList.remove("open");
+  document.documentElement.classList.remove("no-scroll");
+  const done = () => { d.hidden = true; };
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? done() : setTimeout(done, 200);
+  drawerReturn?.focus?.();
+}
+async function renderDrawer() {
+  const pins = loadPins();
+  const box = $("#pd-list");
+  if (!pins.length) { box.innerHTML = `<p class="pd-empty">Zet een artikel vast met de knop Vastzetten bij het artikel. Het blijft hier staan, ook als je naar een ander wetboek gaat.</p>`; return; }
+  box.innerHTML = pins.map((p) => {
+    const k = pinKey(p.bwb, p.nr), open = !drawerClosed.has(k);
+    return `<section class="pd-item${open ? " open" : ""}" data-key="${esc(k)}" style="--wc:${wetColor(p.bwb)}">
+      <button type="button" class="pd-head" aria-expanded="${open}"><span class="pd-h">${pinHead({ ...p, afk: p.bwb })}</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="pd-body"${open ? "" : " hidden"}><p class="loading">Laden…</p></div></section>`;
+  }).join("");
+  await Promise.all(pins.map(async (p) => {
+    const el = $(`.pd-item[data-key="${CSS.escape(pinKey(p.bwb, p.nr))}"]`, box);
+    try {
+      const a = await pinArticle(p);
+      $(".pd-h", el).innerHTML = pinHead(a);
+      $(".pd-body", el).innerHTML = pinBody(a) + `<div class="pd-tools">${pinLinks(a)}</div>`;
+      if (a.versie) setImages(el, a.bwb, a.versie.label);
+    } catch (err) { $(".pd-body", el).innerHTML = `<p class="err-box">${esc(err.message)}</p>`; }
+  }));
+}
+function wireDrawer() {
+  $("#pinbtn").addEventListener("click", () => (drawerOpen() ? closeDrawer() : openDrawer()));
+  const d = $("#pindrawer");
+  d.addEventListener("click", (e) => {
+    if (e.target === d || e.target.closest(".pd-close") || e.target.closest("[data-close-drawer]")) { if (e.target.closest("a")) { closeDrawer(); return; } closeDrawer(); return; }
+    const h = e.target.closest(".pd-head");
+    if (!h) return;
+    const item = h.closest(".pd-item"), open = !item.classList.contains("open");
+    item.classList.toggle("open", open);
+    h.setAttribute("aria-expanded", String(open));
+    $(".pd-body", item).hidden = !open;
+    open ? drawerClosed.delete(item.dataset.key) : drawerClosed.add(item.dataset.key);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawerOpen()) closeDrawer(); });
+  // Focus binnen het paneel houden
+  d.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const f = $$("a[href], button:not([hidden])", $(".pd-panel", d)).filter((x) => x.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+}
+
+// ---- Pagina: alle vastgezette artikelen naast elkaar, sleepbaar
+async function viewVastgezet() {
+  document.title = "Vastgezet — Wetgeving";
+  const pins = loadPins();
+  if (!$("#pgrid")) main.innerHTML = `<div class="page-h vz-h"><h1>Vastgezet</h1>
+      <p>Je vastgezette artikelen naast elkaar, steeds in de geldende tekst. Sleep een artikel aan het greepje om de volgorde te veranderen.</p></div>
+    <div class="pgrid" id="pgrid"></div>`;
+  const grid = $("#pgrid");
+  if (!pins.length) { grid.innerHTML = `<div class="pd-empty vz-empty"><p>Nog niets vastgezet. Open een wetboek of thema en kies Vastzetten bij een artikel.</p><a class="btn" href="#/">Naar wetboeken</a></div>`; return; }
+  grid.innerHTML = pins.map((p) => `<article class="pcard" data-key="${esc(pinKey(p.bwb, p.nr))}" style="--wc:${wetColor(p.bwb)}">
+      <header class="pc-head"><button type="button" class="grip" aria-label="Verplaats artikel ${esc(p.nr)} (pijltjestoetsen)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg></button>
+        <span class="pc-h">${pinHead({ ...p, afk: p.bwb })}</span></header>
+      <p class="pc-naam"></p>
+      <div class="pc-body"><p class="loading">Laden…</p></div>
+      <footer class="pc-tools"></footer></article>`).join("");
+  pins.forEach(async (p) => {
+    const el = $(`.pcard[data-key="${CSS.escape(pinKey(p.bwb, p.nr))}"]`, grid);
+    try {
+      const a = await pinArticle(p);
+      $(".pc-h", el).innerHTML = pinHead(a);
+      $(".pc-naam", el).textContent = a.naam;
+      $(".pc-body", el).innerHTML = pinBody(a);
+      $(".pc-tools", el).innerHTML = pinLinks(a);
+      if (a.versie) setImages(el, a.bwb, a.versie.label);
+    } catch (err) { $(".pc-body", el).innerHTML = `<p class="err-box">${esc(err.message)}</p>`; }
+  });
+  wireGridDrag(grid);
+}
+// Kaarten schuiven zichtbaar naar hun nieuwe plek (FLIP), zodat je ziet wat er verplaatst
+function flip(cards, change) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+  change();
+  if (reduce) return;
+  cards.forEach((c) => {
+    const a = before.get(c), b = c.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) return;
+    c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+  });
+}
+function saveGridOrder(grid) {
+  const by = new Map(loadPins().map((p) => [pinKey(p.bwb, p.nr), p]));
+  savePins($$(".pcard", grid).map((c) => by.get(c.dataset.key)).filter(Boolean));
+}
+function wireGridDrag(grid) {
+  if (grid.dataset.wired) return;
+  grid.dataset.wired = "1";
+  let card = null, raf = 0, lastY = 0;
+  const autoscroll = () => {
+    const edge = 70, v = lastY < edge ? -(edge - lastY) / 3 : lastY > innerHeight - edge ? (lastY - innerHeight + edge) / 3 : 0;
+    if (v) window.scrollBy(0, v);
+    raf = card ? requestAnimationFrame(autoscroll) : 0;
+  };
+  grid.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest(".grip");
+    if (!g || e.button !== 0) return;
+    e.preventDefault();
+    card = g.closest(".pcard");
+    card.classList.add("dragging");
+    grid.classList.add("sorting");
+    g.setPointerCapture(e.pointerId);
+    lastY = e.clientY; raf = requestAnimationFrame(autoscroll);
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (!card) return;
+    lastY = e.clientY;
+    const over = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList?.contains("pcard") && x !== card);
+    // Een kaart die nog naar zijn nieuwe plek schuift telt niet: anders springt hij heen en weer
+    if (!over || over.getAnimations().some((a) => a.playState === "running")) return;
+    const cards = $$(".pcard", grid);
+    const before = cards.indexOf(over) < cards.indexOf(card);
+    flip(cards, () => (before ? over.before(card) : over.after(card)));
+  });
+  const end = () => {
+    if (!card) return;
+    card.classList.remove("dragging"); grid.classList.remove("sorting");
+    card = null; cancelAnimationFrame(raf);
+    saveGridOrder(grid);
+  };
+  grid.addEventListener("pointerup", end);
+  grid.addEventListener("pointercancel", end);
+  // Toetsenbord: greepje focussen, pijltjes verplaatsen
+  grid.addEventListener("keydown", (e) => {
+    const g = e.target.closest(".grip");
+    if (!g) return;
+    const c = g.closest(".pcard");
+    if (["ArrowUp", "ArrowLeft"].includes(e.key) && c.previousElementSibling) c.previousElementSibling.before(c);
+    else if (["ArrowDown", "ArrowRight"].includes(e.key) && c.nextElementSibling) c.nextElementSibling.after(c);
+    else return;
+    e.preventDefault(); g.focus(); saveGridOrder(grid);
+  });
+}
+
 // ------------------------------------------------------------------ wetboek
 function buildTree(nodes) {
   const byPath = new Map(), roots = [];
@@ -720,15 +947,17 @@ function unitHtml(n, r) {
   const bron = (n.bronnen || []).find((x) => x.url);
   return `<article class="unit" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">
     <div class="u-head"><span class="u-title">${esc(unitName(n))}</span>
-      <span class="badges">${b.join("")}${sinds}</span></div>
+      <span class="badges">${b.join("")}${n.type === "artikel" && n.nr ? pinBtn(r.regeling.bwb_id, n.nr, "u-pin") : ""}</span></div>
     <div class="law">${n.html || ""}</div>
-    <div class="u-tools">
+<div class="u-foot">
+        <div class="u-tools">
       <a href="${esc(n.wetten_url)}" target="_blank" rel="noopener" title="Dezelfde tekst op ${bronSite(r.regeling?.bwb_id)}">Bron</a>
       ${bron ? `<a href="${esc(bron.url)}" target="_blank" rel="noopener" title="Officiële publicatie">${esc(bron.label)}</a>` : ""}
       <a href="#/r/${r.regeling.bwb_id}/historie?pad=${encodeURIComponent(n.path)}">Historie</a>
       <button type="button" data-xml="${esc(n.path)}">XML</button>
       <button type="button" data-copy="${esc(n.path)}">Kopieer link</button>
     </div>
+    ${sinds}</div>
     <div class="xmlview" hidden></div>
   </article>`;
 }
@@ -1192,6 +1421,7 @@ async function route() {
   try {
     if (!parts.length) await viewHome(params);
     else if (parts[0] === "status") await viewStatus();
+    else if (parts[0] === "vastgezet") await viewVastgezet();
     else if (parts[0] === "thema" && parts[1]) await viewThema(parts[1], params);
     else if (parts[0] === "r" && parts[2] === "historie") await viewHistorie(parts[1], params);
     else if (parts[0] === "r") await viewRegeling(parts[1], params);
@@ -1203,5 +1433,7 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
+wireDrawer();
+renderPinState();
 loadStatus().then(route);
 setInterval(loadStatus, 5 * 60 * 1000);
