@@ -8,8 +8,8 @@
 
 Over (5): wetten.overheid.nl staat achter een bot-challenge (Anubis). Deze app
 omzeilt die NIET. We sturen een herkenbare User-Agent, respecteren robots.txt en
-een crawl-delay, en als de challenge verschijnt wordt de controle als
-'geblokkeerd' vastgelegd (geen 'ok'!). De statuspagina toont dan per artikel een
+een crawl-delay, en als de site weigert (challenge, HTTP 403/429, geen verbinding) wordt
+de controle als 'pending' vastgelegd (geen 'ok' en geen 'fout'). De statuspagina toont dan per artikel een
 link om zelf naast elkaar te vergelijken. Wil je de automatische vergelijking
 laten werken, vraag KOOP dan om je User-Agent/IP toe te staan.
 """
@@ -292,7 +292,7 @@ def sample_units(conn, n: int):
 
 def check_wetten(conn: sqlite3.Connection, run_id=None, n: int | None = None) -> dict:
     n = settings.sample_size if n is None else n
-    res = {"ok": 0, "afwijking": 0, "geblokkeerd": 0, "fout": 0, "overgeslagen": 0}
+    res = {"ok": 0, "afwijking": 0, "pending": 0, "fout": 0, "overgeslagen": 0}
     if not settings.sample_enabled or n <= 0:
         return res
     units = sample_units(conn, n)
@@ -308,20 +308,18 @@ def check_wetten(conn: sqlite3.Connection, run_id=None, n: int | None = None) ->
             http.sleep(settings.sample_crawl_delay)
         try:
             r = http.get(url, accept="text/html", retries=1)
+            refused = "bot-challenge" if is_challenge(r.text) else None
         except http.FetchError as e:
-            _record(conn, run_id, "wetten", u, "fout", str(e), u["path"], url)
-            res["fout"] += 1
-            continue
-        if is_challenge(r.text):
-            _record(conn, run_id, "wetten", u, "geblokkeerd",
-                    "wetten.overheid.nl toont een bot-challenge; niet omzeild. Vergelijk handmatig via de link.",
-                    u["path"], url)
-            res["geblokkeerd"] += 1
-            # verdere verzoeken hebben geen zin en belasten de site
-            for rest in units[i + 1:]:
-                _record(conn, run_id, "wetten", rest, "geblokkeerd", "Overgeslagen na challenge",
-                        rest["path"], page_url(rest["bwb_id"], rest["label"], rest["path"]))
-                res["geblokkeerd"] += 1
+            refused = f"HTTP {e.status}" if getattr(e, "status", None) else "geen verbinding"
+        if refused:
+            # De site weigert (bot-controle, 403, 429, netwerk). Dat zegt niets over de tekst: pending,
+            # niet omzeild, en geen verdere verzoeken deze run. De volgende run probeert het opnieuw.
+            for k, x in enumerate(units[i:]):
+                _record(conn, run_id, "wetten", x, "pending",
+                        f"wetten.overheid.nl weigerde het verzoek ({refused}); niet omzeild, volgende run opnieuw."
+                        if not k else "Niet geprobeerd na weigering", x["path"],
+                        page_url(x["bwb_id"], x["label"], x["path"]))
+                res["pending"] += 1
             break
         site = extract_article_text(r.text, parser.path_to_anchor(u["path"]))
         if site is None:
@@ -353,9 +351,9 @@ def run_all(conn: sqlite3.Connection | None = None, run_id=None) -> dict:
         problems.append(f"wetten.overheid.nl: {recent} afwijking(en) in 7 dagen")
     if problems:
         alerts.send("Controle vond afwijkingen", "\n".join(problems) + "\nZie /#/status voor details.")
-    elif wet["geblokkeerd"] and not db.kv_get(conn, "wetten_blocked_alerted"):
+    elif wet["pending"] and not db.kv_get(conn, "wetten_blocked_alerted"):
         alerts.send("Steekproef wetten.overheid.nl niet uitvoerbaar",
-                    "De site toont een bot-challenge aan deze server. De controle wordt niet omzeild; "
+                    "De site weigert verzoeken van deze server (bot-controle of HTTP 403/429). De controle wordt niet omzeild; "
                     "vergelijk handmatig via /#/status of vraag KOOP om toegang.", level="warning")
         db.kv_set(conn, "wetten_blocked_alerted", True)
     elif wet["ok"]:

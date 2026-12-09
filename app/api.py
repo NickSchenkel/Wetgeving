@@ -162,10 +162,10 @@ def status_payload(conn) -> dict:
                          f"Steekproef vond {len(bad_wet)} verschil met wetten.overheid.nl (onder de drempel van "
                          f"{settings.afwijking_drempel}). Bekijk het hieronder."})
     wet = [c for c in checks if c["kind"] == "wetten"]
-    if wet and all(c["result"] == "geblokkeerd" for c in wet[:settings.sample_size or 1]):
+    if wet and all(c["result"] in ("pending", "geblokkeerd") for c in wet[:settings.sample_size or 1]):
         warnings.append({"level": "info", "text":
-                         "Steekproef tegen wetten.overheid.nl kon niet automatisch worden uitgevoerd "
-                         "(bot-challenge). Hash- en herparse-controles zijn wel uitgevoerd."})
+                         "Steekproef tegen wetten.overheid.nl staat op pending: de site weigerde de verzoeken. "
+                         "De overige controles zijn wel uitgevoerd."})
     counts = conn.execute(
         "SELECT (SELECT count(*) FROM regelingen) AS regelingen,"
         " (SELECT count(*) FROM toestanden WHERE deleted=0 AND status='ok') AS versies,"

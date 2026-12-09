@@ -276,6 +276,7 @@ button.badge:hover { filter: brightness(.96); }
 .tblwrap { overflow-x: auto; margin-bottom: 28px; }
 main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
 .r-ok { color: var(--accent); font-weight: 600; } .r-afwijking, .r-fout, .r-failed { color: var(--err); font-weight: 600; }
+.r-pending { color: var(--muted); font-weight: 600; }
 .r-geblokkeerd, .r-partial, .r-overgeslagen { color: var(--warn); font-weight: 600; }
 .hint { color: var(--muted); font-size: .9rem; }
 .empty { padding: 28px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); }

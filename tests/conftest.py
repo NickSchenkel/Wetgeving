@@ -53,6 +53,7 @@ class FakeBWB:
         self.files = _variants()
         self.sru_down = False
         self.challenge = False
+        self.forbidden = False  # wetten.overheid.nl antwoordt 403
         self.tamper: set[str] = set()     # labels waarvan de download corrupt is
         self.deleted_extra: set[str] = set()
         self.stale_manifest: set[str] = set()  # labels waarvoor het manifest een ánder (klein) bestand beschrijft
@@ -138,6 +139,8 @@ class FakeBWB:
         if host == "wetten.overheid.nl":
             if path == "/robots.txt":
                 return httpx.Response(200, text="User-agent: *\nDisallow: /zoeken/zoekresultaat\nAllow: /\n")
+            if self.forbidden:
+                return httpx.Response(403)
             name = "wetten_challenge.html" if self.challenge else "wetten_WvSr_2026-07-01.html"
             return httpx.Response(200, text=(FX / name).read_text())
         return httpx.Response(404)

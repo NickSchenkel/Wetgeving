@@ -166,6 +166,9 @@ def init(conn: sqlite3.Connection) -> None:
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+    # Weigeringen van wetten.overheid.nl (bot-controle, HTTP 403/429, netwerk) heten 'pending', niet fout
+    conn.execute("UPDATE checks SET result='pending' WHERE kind='wetten' AND (result='geblokkeerd'"
+                 " OR (result='fout' AND (detail LIKE 'HTTP 4%' OR detail LIKE 'HTTP 5%' OR detail LIKE 'Netwerkfout%')))")
     conn.commit()
 
 

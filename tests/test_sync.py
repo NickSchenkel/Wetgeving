@@ -81,7 +81,7 @@ def test_steekproef_wetten_ok(fake, conn):
     sync.run("full", conn=conn)
     res = verify.run_all(conn)
     assert res["integriteit"]["afwijking"] == 0 and res["integriteit"]["ok"] >= 1
-    assert res["wetten"] == {"ok": 3, "afwijking": 0, "geblokkeerd": 0, "fout": 0, "overgeslagen": 0}
+    assert res["wetten"] == {"ok": 3, "afwijking": 0, "pending": 0, "fout": 0, "overgeslagen": 0}
     ua = [u for u in fake.requests if "wetten.overheid.nl/BWBR" in u]
     assert all("/2026-07-01/1/" in u for u in ua)
 
@@ -90,10 +90,30 @@ def test_steekproef_challenge_wordt_niet_omzeild(fake, conn):
     sync.run("full", conn=conn)
     fake.challenge = True
     res = verify.run_all(conn)
-    assert res["wetten"]["ok"] == 0 and res["wetten"]["geblokkeerd"] == 3
+    assert res["wetten"]["ok"] == 0 and res["wetten"]["pending"] == 3
     # Na de eerste challenge geen verdere verzoeken
     assert len([u for u in fake.requests if "wetten.overheid.nl/BWBR" in u]) == 1
     assert fake.alerts[-1][0] == "warning"
+
+
+def test_steekproef_403_is_pending_en_geen_fout(fake, conn):
+    sync.run("full", conn=conn)
+    fake.forbidden = True
+    res = verify.run_all(conn)
+    assert res["wetten"]["fout"] == 0 and res["wetten"]["pending"] == 3
+    assert len([u for u in fake.requests if "wetten.overheid.nl/BWBR" in u]) == 1
+    rows = conn.execute("SELECT result, detail FROM checks WHERE kind='wetten' ORDER BY id").fetchall()
+    assert {r["result"] for r in rows} == {"pending"} and "HTTP 403" in rows[0]["detail"]
+
+
+def test_oude_weigeringen_worden_pending(fake, conn):
+    from app import db
+    conn.execute("INSERT INTO checks (created, kind, result, detail) VALUES"
+                 " ('2026-12-09', 'wetten', 'fout', 'HTTP 403 voor https://wetten.overheid.nl/x'),"
+                 " ('2026-12-09', 'wetten', 'fout', 'Artikel niet gevonden op de pagina'),"
+                 " ('2026-12-09', 'wetten', 'geblokkeerd', 'challenge')")
+    db.init(conn)
+    assert [r[0] for r in conn.execute("SELECT result FROM checks ORDER BY id")] == ["pending", "fout", "pending"]
 
 
 def test_steekproef_detecteert_afwijking(fake, conn):
