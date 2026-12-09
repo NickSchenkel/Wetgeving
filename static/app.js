@@ -253,7 +253,6 @@ function note(text) {
   const drop = $("#drop");
   if (drop) { drop.innerHTML = `<div class="note">${esc(text)}</div>`; drop.hidden = false; }
 }
-function setCrumb(html) { $("#crumb").innerHTML = html || ""; }
 const fragment = (s) => esc(s).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
 
 // ------------------------------------------------------------------ status
@@ -381,7 +380,6 @@ function parseCitation(q, list) {
 }
 
 async function viewHome(params) {
-  setCrumb("");
   document.title = "Wetgeving";
   const q0 = params.get("q") || "";
   let tab = params.get("tab") === "themas" ? "themas" : params.get("tab") === "wetboeken" ? "wetboeken" : homeTab();
@@ -575,7 +573,6 @@ async function viewThema(id, params) {
   try { [t] = await Promise.all([api(`/api/thema/${encodeURIComponent(id)}`), getWetten().catch(() => null)]); }
   catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)} <a href="#/?tab=themas">Naar alle thema’s</a></p>`; return; }
   document.title = `${t.titel} — Wetgeving`;
-  setCrumb(`<a href="#/?tab=themas">Thema’s</a><span>${esc(t.titel)}</span>`);
   const W = Object.fromEntries(t.wetten.map((w) => [w.bwb, w]));
   const index = t.onderdelen.map((o, i) => `<div class="ti-sec"><a class="ti-h" href="#s-${i}" data-goto="s-${i}">${esc(o.sectie)}</a>
       ${o.artikelen.map((a) => `<a class="ti-a" href="#${esc(artKey(a, W[a.wet]))}" data-goto="${esc(artKey(a, W[a.wet]))}" data-wet="${esc(a.wet)}">
@@ -776,7 +773,6 @@ async function viewRegeling(bwb, params) {
   const title = textOf("citeertitel") || reg.citeertitel || reg.titel || bwb;
   const short = reg.afkorting || title;
   document.title = `${short} — Wetgeving`;
-  setCrumb("");
   currentBwb = bwb;
   const prev = loadRecent().find((x) => x.bwb === bwb);
   if (!v) { main.innerHTML = `<div class="wb-head"><h1>${esc(title)}</h1></div><p class="empty">${esc(r.melding)} <button class="btn" id="vbtn">Kies een versie</button></p>`; $("#vbtn").onclick = () => openVersions(bwb, null); return; }
@@ -1098,7 +1094,6 @@ async function viewHistorie(bwb, params) {
   catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
   const w = list.find((x) => x.bwb_id === bwb) || { naam: bwb };
   const name = h.perioden.find((p) => p.plain)?.plain.split("\n")[0] || pad;
-  setCrumb(`<span>${esc(w.naam)}</span>`);
   document.title = `${name} ${w.afkorting || ""} — historie`;
   const ps = h.perioden.slice().reverse();
   main.innerHTML = `<div class="page-h"><h1>${esc(name)} ${esc(w.afkorting || "")}</h1>
@@ -1114,7 +1109,6 @@ async function viewHistorie(bwb, params) {
 
 // ------------------------------------------------------------------ status
 async function viewStatus() {
-  setCrumb(`<span>Status</span>`);
   document.title = "Status — Wetgeving";
   main.innerHTML = `<p class="loading">Laden…</p>`;
   await loadStatus();
