@@ -593,7 +593,7 @@ async function viewThema(id, params) {
           <b>${esc(w.afkorting)}</b><span>${esc(w.naam)}</span><i>${w.aantal}</i></button>`).join("")}
       </div>
       ${t.letop ? `<p class="wb-notice past">${esc(t.letop)}</p>` : ""}
-      <p class="th-note">De korte toelichting bij elk artikel is een eigen samenvatting, geen wettekst. De wettekst is de geldende tekst uit het BWB.</p>
+      <p class="th-note">De korte toelichting bij elk artikel is een eigen samenvatting, geen wettekst. De wettekst is de geldende tekst uit het BWB (wetten) of de CVDR (APV).</p>
     </div>
     <div class="wb th">
       <nav class="toc th-toc" id="toc" aria-label="Artikelen in dit thema">${index}</nav>
