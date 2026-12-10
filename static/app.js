@@ -368,19 +368,35 @@ function matchWet(w, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => t.length >= 4 ? hay.includes(t) : words.some((x) => x.startsWith(t)));
 }
 
-// "art 310 sr", "310 Sr", "artikel 7a WVW 1994" → { wet, nr }
+// "art 310 sr", "310 Sr", "25 ambt", "Sv 55b", "7:1 wvg" → { wet, nr }
+// Het wetboek mag afgekort of half getypt zijn: eerst exacte afkorting, dan het begin van de
+// afkorting, dan het begin van woorden uit de naam. Bij twijfel het wetboek dat het hoogst in de lijst staat.
+const NR_RE = /^[0-9][0-9a-z:.\/]*$/i;
+function wetScore(w, rest) {
+  const r = fold(rest).replace(/\s+/g, " ").trim();
+  if (!r) return 0;
+  const afk = fold(w.afkorting || "");
+  if (afk === r) return 3;
+  if (afk.replace(/\s+/g, "").startsWith(r.replace(/\s+/g, ""))) return 2;
+  const words = fold(`${w.afkorting || ""} ${w.naam || ""}`).split(/[^a-z0-9]+/).filter(Boolean);
+  return r.split(" ").every((t) => words.some((x) => x.startsWith(t))) ? 1 : 0;
+}
 function parseCitation(q, list) {
   const s = q.trim().replace(/^art(ikel|\.)?\s*/i, "");
-  for (const w of list) {
-    if (!w.afkorting || !w.aanwezig) continue;
-    const afk = w.afkorting.toLowerCase();
-    const low = s.toLowerCase();
-    let nr = null;
-    if (low.endsWith(" " + afk)) nr = s.slice(0, s.length - afk.length).trim();
-    else if (low.startsWith(afk + " ")) nr = s.slice(afk.length).trim().replace(/^art(ikel|\.)?\s*/i, "");
-    if (nr && /^[0-9][0-9a-z:.\/]*$/i.test(nr)) return { wet: w, nr };
+  const parts = s.split(/\s+/);
+  if (parts.length < 2) return null;
+  const tries = [];
+  if (NR_RE.test(parts[0])) tries.push([parts[0], parts.slice(1).join(" ").replace(/^(van\s+(de|het)\s+)/i, "")]);
+  if (NR_RE.test(parts[parts.length - 1])) tries.push([parts[parts.length - 1], parts.slice(0, -1).join(" ").replace(/\s*art(ikel|\.)?$/i, "")]);
+  let best = null;
+  for (const [nr, rest] of tries) {
+    for (const w of list) {
+      if (!w.aanwezig) continue;
+      const sc = wetScore(w, rest);
+      if (sc && (!best || sc > best.sc)) best = { wet: w, nr, sc };
+    }
   }
-  return null;
+  return best && { wet: best.wet, nr: best.nr };
 }
 
 async function viewHome(params) {
@@ -396,6 +412,7 @@ async function viewHome(params) {
         <label><input type="checkbox" id="hv" ${params.get("vervallen") ? "checked" : ""}> Ook vervallen artikelen</label>
       </div>
     </section>
+    <div id="jump"></div>
     <div id="hits"></div>
     <div id="recent"></div>
     <div class="section-h home-switch">
@@ -409,13 +426,14 @@ async function viewHome(params) {
   const input = $("#hq");
   let list = [], themaList = [];
   try { list = await getWetten(true); } catch (e) { $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; }
-  getThemas().then((t) => { themaList = t; if (tab === "themas") renderGrid(input.value.trim()); })
+  getThemas().then((t) => { themaList = t; const q = input.value.trim(); renderJump(q); if (tab === "themas") renderGrid(q); markTarget(); })
     .catch((e) => { if (tab === "themas") $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; });
   $$(".home-switch [data-tab]").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab; saveHomeTab(tab);
     $$(".home-switch [data-tab]").forEach((x) => { x.setAttribute("aria-pressed", x === b); x.setAttribute("aria-selected", x === b); });
     setHashQuiet("/", { q: input.value.trim(), datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
     renderGrid(input.value.trim());
+    markTarget();
   }));
 
   const renderRecent = (q) => {
@@ -445,47 +463,76 @@ async function viewHome(params) {
   let seq = 0;
   const searchArticles = async (q, offset = 0) => {
     const box = $("#hits");
+    if (!box || !input.isConnected) return;
     if (q.length < 3) { box.innerHTML = ""; return; }
     const my = ++seq;
-    const cite = parseCitation(q, list);
     const datum = $("#hd").value, vervallen = $("#hv").checked;
     let r;
     try { r = await api(`/api/zoek?${qs({ q, datum, vervallen: vervallen ? "true" : "", offset })}`); } catch (e) {
       box.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return;
     }
-    if (my !== seq) return;
-    const jump = cite ? `<li class="hit"><a href="#/r/${cite.wet.bwb_id}?art=${encodeURIComponent(cite.nr)}"><div class="where">Direct naar</div>
-        <div class="title">Artikel ${esc(cite.nr)} ${esc(cite.wet.naam)}</div></a></li>` : "";
+    if (my !== seq || !input.isConnected) return;
     const items = r.resultaten.map((h) => `<li class="hit"><a href="#/r/${h.bwb_id}?${qs({ label: h.versie, pad: h.path })}">
         <div class="where">${esc(h.regeling_titel || h.bwb_id)}</div>
         <div class="title">${esc(h.kop || h.label || h.path)} ${h.status === "vervallen" ? badge("b-vervallen", "Vervallen") : ""}</div>
         <p class="frag">${fragment(h.fragment)}</p></a></li>`).join("");
     const head = `<div class="section-h"><h2>Artikelen</h2><p>Geldend op ${nl(r.peildatum)}</p></div>`;
-    const body = jump || items ? `<ul class="hits">${jump}${items}</ul>` : `<p class="empty">Geen artikelen met “${esc(q)}”. Probeer minder woorden of een woorddeel met *.</p>`;
+    const body = items ? `<ul class="hits">${items}</ul>` : `<p class="empty">Geen artikelen met “${esc(q)}”. Probeer minder woorden of een woorddeel met *.</p>`;
     const more = r.meer ? `<p class="more"><button class="btn" id="more">Meer resultaten</button></p>` : "";
     if (offset) { $("#hits .hits").insertAdjacentHTML("beforeend", items); $("#more")?.parentElement.remove(); box.insertAdjacentHTML("beforeend", more); }
     else box.innerHTML = head + body + more;
     $("#more")?.addEventListener("click", () => searchArticles(q, offset + 30));
+    markTarget();
+    return r;
+  };
+
+  // Snelle resultaten bovenaan, meteen bij het typen: direct naar een artikel ("25 ambt"), of een
+  // wetboek of thema waarvan de naam begint met wat je typt. Enter opent het bovenste resultaat.
+  const renderJump = (q) => {
+    const cite = q && parseCitation(q, list);
+    const items = [];
+    if (cite) items.push(`<a href="#/r/${cite.wet.bwb_id}?art=${encodeURIComponent(cite.nr)}"><div class="where">Direct naar</div>
+        <div class="title">Artikel ${esc(cite.nr)} ${esc(cite.wet.naam)}
+        <span class="wt" style="--wc:${wetColor(cite.wet.bwb_id)}">${esc(cite.wet.afkorting)}</span></div></a>`);
+    else if (q && q.length <= 40) {
+      list.filter((w) => w.aanwezig && wetScore(w, q)).sort((a, b) => wetScore(b, q) - wetScore(a, q)).slice(0, 3)
+        .forEach((w) => items.push(`<a href="#/r/${w.bwb_id}"><div class="where">Wetboek</div>
+          <div class="title">${esc(w.naam)} <span class="wt" style="--wc:${wetColor(w.bwb_id)}">${esc(w.afkorting)}</span></div></a>`));
+      const words = fold(q).split(/\s+/).filter(Boolean);
+      themaList.filter((t) => { const tw = fold(t.titel).split(/[^a-z0-9]+/); return words.every((x) => tw.some((y) => y.startsWith(x))); })
+        .slice(0, 2).forEach((t) => items.push(`<a href="#/thema/${esc(t.id)}"><div class="where">Thema</div>
+          <div class="title">${esc(t.titel)}</div></a>`));
+    }
+    $("#jump").innerHTML = items.length ? `<ul class="hits jump">${items.map((x) => `<li class="hit">${x}</li>`).join("")}</ul>` : "";
+  };
+
+  const target = () => (input.value.trim() ? $("#jump a") || $("#hits .hits a") || $("#grid a.card") : null);
+  const markTarget = () => {
+    $$(".enter-target").forEach((x) => x.classList.remove("enter-target"));
+    target()?.classList.add("enter-target");
   };
 
   const update = debounce(() => {
+    if (!input.isConnected) return;  // pagina al verlaten (bv. met Enter)
     const q = input.value.trim();
     setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
     searchArticles(q);
   }, 300);
-  input.addEventListener("input", () => { renderGrid(input.value.trim()); update(); });
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const q = input.value.trim();
-      const cite = parseCitation(q, list);
-      if (tab === "themas" && !cite) { const only = themaList.filter((t) => matchThema(t, q)); if (only.length === 1) go(`/thema/${only[0].id}`); return; }
-      if (cite) go(`/r/${cite.wet.bwb_id}`, { art: cite.nr });
-      else { const only = list.filter((w) => w.aanwezig && matchWet(w, q)); if (only.length === 1 && q.length <= 12) go(`/r/${only[0].bwb_id}`); }
-    }
+  const onInput = () => { const q = input.value.trim(); renderJump(q); renderGrid(q); markTarget(); update(); };
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const q = input.value.trim();
+    let t = target();
+    if (!t && q.length >= 3) { await searchArticles(q); t = target(); }  // nog geen resultaten: eerst zoeken
+    if (t) location.hash = t.getAttribute("href");
   });
   $("#hd").addEventListener("change", update);
   $("#hv").addEventListener("change", update);
+  renderJump(q0);
   renderGrid(q0);
+  markTarget();
   if (q0) searchArticles(q0);
   onSyncDone = async () => { if (!$("#grid")) return; list = await getWetten(true); renderGrid(input.value.trim()); };
   if (!q0 && matchMedia("(min-width: 700px)").matches) input.focus();

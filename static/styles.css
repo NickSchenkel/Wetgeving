@@ -500,3 +500,14 @@ html.no-scroll { overflow: hidden; }
 .pd-undo button { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 4px; text-decoration: underline; text-underline-offset: 2px; }
 .vz-h { position: relative; }
 .vz-clear { margin-top: 4px; }
+
+/* ---------- zoeken: snelle resultaten en wat Enter opent */
+.hits.jump { margin: 0 0 18px; }
+.hits.jump .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.enter-target { position: relative; }
+.enter-target::after { content: "Enter"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  font: 600 .72rem var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; background: var(--surface); }
+.hit a.enter-target { box-shadow: 0 0 0 2px var(--accent-bg); padding-right: 76px; }
+.card.enter-target { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.enter-target::after { top: 14px; transform: none; }
+@media (hover: none) { .enter-target::after { display: none; } }
