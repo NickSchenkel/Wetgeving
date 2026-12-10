@@ -426,13 +426,13 @@ async function viewHome(params) {
   const input = $("#hq");
   let list = [], themaList = [];
   try { list = await getWetten(true); } catch (e) { $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; }
-  getThemas().then((t) => { themaList = t; const q = input.value.trim(); renderJump(q); if (tab === "themas") renderGrid(q); markTarget(); })
+  getThemas().then((t) => { themaList = t; renderJump(input.value.trim()); if (tab === "themas") renderGrid(); markTarget(); })
     .catch((e) => { if (tab === "themas") $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; });
   $$(".home-switch [data-tab]").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab; saveHomeTab(tab);
     $$(".home-switch [data-tab]").forEach((x) => { x.setAttribute("aria-pressed", x === b); x.setAttribute("aria-selected", x === b); });
     setHashQuiet("/", { q: input.value.trim(), datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
-    renderGrid(input.value.trim());
+    renderGrid();
     markTarget();
   }));
 
@@ -442,23 +442,21 @@ async function viewHome(params) {
       <div class="resume">${rec.map((x) => `<a class="resume-card" href="${recentHref(x)}"><b>${esc(x.afk || x.naam)}</b>
         <span>${esc(recentSub(x) || "Begin")}</span><small>${esc(x.naam)}</small></a>`).join("")}</div>` : "";
   };
-  const renderGrid = (q) => {
-    renderRecent(q);
+  // De pagina zelf filtert niet mee: zoeken gebeurt alleen in de zwevende resultatenlijst
+  const renderGrid = () => {
+    renderRecent("");
     $("#grid").classList.toggle("tgrid", tab === "themas");
     if (tab === "themas") {
-      const shown = q ? themaList.filter((t) => matchThema(t, q)) : themaList;
       $("#gridh").textContent = "Thema’s";
-      $("#gridp").textContent = q ? (shown.length ? `${shown.length} thema’s met “${q}”` : "") : "Artikelen per onderwerp, uit alle wetboeken";
-      $("#grid").innerHTML = shown.length ? shown.map(themaCardHtml).join("")
-        : themaList.length ? `<p class="grid-empty">Geen thema met “${esc(q)}”.</p>` : `<p class="loading">Laden…</p>`;
+      $("#gridp").textContent = "Artikelen per onderwerp, uit alle wetboeken";
+      $("#grid").innerHTML = themaList.length ? themaList.map(themaCardHtml).join("") : `<p class="loading">Laden…</p>`;
       return;
     }
-    const cite = q && parseCitation(q, list);
-    const shown = cite ? [cite.wet] : q ? list.filter((w) => matchWet(w, q)) : list;
     $("#gridh").textContent = "Wetboeken";
-    $("#gridp").textContent = q ? (shown.length ? `${shown.length} met “${q}”` : "") : "Meest gebruikt bij de politie eerst";
-    $("#grid").innerHTML = shown.length ? shown.map(cardHtml).join("") : `<p class="grid-empty">Geen wetboek gevonden met “${esc(q)}”.</p>`;
+    $("#gridp").textContent = "Meest gebruikt bij de politie eerst";
+    $("#grid").innerHTML = list.map(cardHtml).join("");
   };
+
 
   let seq = 0;
   const searchArticles = async (q, offset = 0) => {
@@ -495,11 +493,15 @@ async function viewHome(params) {
         <div class="title">Artikel ${esc(cite.nr)} ${esc(cite.wet.naam)}
         <span class="wt" style="--wc:${wetColor(cite.wet.bwb_id)}">${esc(cite.wet.afkorting)}</span></div></a>`);
     else if (q && q.length <= 40) {
-      list.filter((w) => w.aanwezig && wetScore(w, q)).sort((a, b) => wetScore(b, q) - wetScore(a, q)).slice(0, 3)
+      const sc = (w) => wetScore(w, q) || (matchWet(w, q) ? 0.5 : 0);
+      list.filter((w) => w.aanwezig && sc(w)).sort((a, b) => sc(b) - sc(a)).slice(0, 3)
         .forEach((w) => items.push(`<a href="#/r/${w.bwb_id}"><div class="where">Wetboek</div>
           <div class="title">${esc(w.naam)} <span class="wt" style="--wc:${wetColor(w.bwb_id)}">${esc(w.afkorting)}</span></div></a>`));
       const words = fold(q).split(/\s+/).filter(Boolean);
-      themaList.filter((t) => { const tw = fold(t.titel).split(/[^a-z0-9]+/); return words.every((x) => tw.some((y) => y.startsWith(x))); })
+      // Alleen titel en trefwoorden, niet de omschrijving (anders vindt "artikel" elk thema)
+      const hit = (txt) => { const tw = fold(txt).split(/[^a-z0-9]+/); return words.every((x) => tw.some((y) => y.startsWith(x))); };
+      const inTitel = (t) => hit(t.titel), inTref = (t) => (t.trefwoorden || []).some(hit);
+      themaList.filter((t) => inTitel(t) || inTref(t)).sort((a, b) => inTitel(b) - inTitel(a))
         .slice(0, 2).forEach((t) => items.push(`<a href="#/thema/${esc(t.id)}"><div class="where">Thema</div>
           <div class="title">${esc(t.titel)}</div></a>`));
     }
@@ -510,7 +512,7 @@ async function viewHome(params) {
   // pijltjes verschuiven de selectie, Enter opent hem, Esc of ernaast klikken sluit de lijst.
   let selIdx = 0;
   const dropLinks = () => $$("#hdrop .hits a");
-  const target = () => (input.value.trim() ? dropLinks()[selIdx] || dropLinks()[0] || $("#grid a.card") : null);
+  const target = () => (input.value.trim() ? dropLinks()[selIdx] || dropLinks()[0] || null : null);
   const setOpen = (open) => {
     const d = $("#hdrop");
     open = open && !!input.value.trim() && !!($("#jump").innerHTML || $("#hits").innerHTML);
@@ -540,7 +542,7 @@ async function viewHome(params) {
     setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
     searchArticles(q);
   }, 300);
-  const onInput = () => { const q = input.value.trim(); selIdx = 0; renderJump(q); renderGrid(q); markTarget(); update(); };
+  const onInput = () => { const q = input.value.trim(); selIdx = 0; renderJump(q); markTarget(); update(); };
   input.addEventListener("input", onInput);
   input.addEventListener("keydown", async (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -573,10 +575,10 @@ async function viewHome(params) {
     if (i >= 0 && i !== selIdx) { selIdx = i; markTarget(); }
   });
   renderJump(q0);
-  renderGrid(q0);
+  renderGrid();
   markTarget();
   if (q0) searchArticles(q0);
-  onSyncDone = async () => { if (!$("#grid")) return; list = await getWetten(true); renderGrid(input.value.trim()); };
+  onSyncDone = async () => { if (!$("#grid")) return; list = await getWetten(true); renderGrid(); };
   if (!q0 && matchMedia("(min-width: 700px)").matches) input.focus();
 }
 
