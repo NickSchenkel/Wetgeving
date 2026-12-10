@@ -405,15 +405,15 @@ async function viewHome(params) {
   let tab = params.get("tab") === "themas" ? "themas" : params.get("tab") === "wetboeken" ? "wetboeken" : homeTab();
   main.innerHTML = `<section class="hero">
       <h1 class="sr">Zoek in de wet</h1>
-      <div class="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
-        <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"></div>
+      <div class="bigsearch" id="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
+        <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"
+          role="combobox" aria-expanded="false" aria-controls="hdrop" aria-autocomplete="list">
+        <div class="hdrop" id="hdrop" role="listbox" aria-label="Zoekresultaten" hidden><div id="jump"></div><div id="hits"></div></div></div>
       <div class="searchopts">
         <label>Geldend op <input type="date" id="hd" value="${esc(params.get("datum") || "")}"></label>
         <label><input type="checkbox" id="hv" ${params.get("vervallen") ? "checked" : ""}> Ook vervallen artikelen</label>
       </div>
     </section>
-    <div id="jump"></div>
-    <div id="hits"></div>
     <div id="recent"></div>
     <div class="section-h home-switch">
       <div class="seg seg-lg" role="tablist" aria-label="Overzicht">
@@ -506,11 +506,33 @@ async function viewHome(params) {
     $("#jump").innerHTML = items.length ? `<ul class="hits jump">${items.map((x) => `<li class="hit">${x}</li>`).join("")}</ul>` : "";
   };
 
-  const target = () => (input.value.trim() ? $("#jump a") || $("#hits .hits a") || $("#grid a.card") : null);
-  const markTarget = () => {
-    $$(".enter-target").forEach((x) => x.classList.remove("enter-target"));
-    target()?.classList.add("enter-target");
+  // Zoekresultaten zweven onder de zoekbalk. Eén resultaat is geselecteerd (standaard het bovenste);
+  // pijltjes verschuiven de selectie, Enter opent hem, Esc of ernaast klikken sluit de lijst.
+  let selIdx = 0;
+  const dropLinks = () => $$("#hdrop .hits a");
+  const target = () => (input.value.trim() ? dropLinks()[selIdx] || dropLinks()[0] || $("#grid a.card") : null);
+  const setOpen = (open) => {
+    const d = $("#hdrop");
+    open = open && !!input.value.trim() && !!($("#jump").innerHTML || $("#hits").innerHTML);
+    d.hidden = !open;
+    input.setAttribute("aria-expanded", String(open));
+    $("#bigsearch").classList.toggle("open", open);
   };
+  const markTarget = () => {
+    const links = dropLinks();
+    if (selIdx >= links.length) selIdx = 0;
+    $$(".enter-target").forEach((x) => { x.classList.remove("enter-target"); x.removeAttribute("aria-selected"); });
+    const t = target();
+    if (t) { t.classList.add("enter-target"); t.setAttribute("aria-selected", "true"); }
+    if (t && links.includes(t)) {
+      input.setAttribute("aria-activedescendant", t.id || (t.id = `hres-${links.indexOf(t)}`));
+      const d = $("#hdrop"), r = t.getBoundingClientRect(), dr = d.getBoundingClientRect();  // alleen binnen de lijst scrollen
+      if (r.top < dr.top) d.scrollTop -= dr.top - r.top + 8; else if (r.bottom > dr.bottom) d.scrollTop += r.bottom - dr.bottom + 8;
+    }
+    else input.removeAttribute("aria-activedescendant");
+    setOpen(document.activeElement === input || $("#hdrop").contains(document.activeElement));
+  };
+
 
   const update = debounce(() => {
     if (!input.isConnected) return;  // pagina al verlaten (bv. met Enter)
@@ -518,9 +540,18 @@ async function viewHome(params) {
     setHashQuiet("/", { q, datum: $("#hd").value, vervallen: $("#hv").checked ? "1" : "", tab: tab === "themas" ? "themas" : "" });
     searchArticles(q);
   }, 300);
-  const onInput = () => { const q = input.value.trim(); renderJump(q); renderGrid(q); markTarget(); update(); };
+  const onInput = () => { const q = input.value.trim(); selIdx = 0; renderJump(q); renderGrid(q); markTarget(); update(); };
   input.addEventListener("input", onInput);
   input.addEventListener("keydown", async (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const n = dropLinks().length;
+      if (!n) return;
+      e.preventDefault();
+      selIdx = (selIdx + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      markTarget();
+      return;
+    }
+    if (e.key === "Escape" && !$("#hdrop").hidden) { e.preventDefault(); setOpen(false); return; }
     if (e.key !== "Enter") return;
     e.preventDefault();
     const q = input.value.trim();
@@ -530,6 +561,17 @@ async function viewHome(params) {
   });
   $("#hd").addEventListener("change", update);
   $("#hv").addEventListener("change", update);
+  input.addEventListener("focus", () => setOpen(true));
+  const outside = (e) => {
+    if (!$("#bigsearch")) { document.removeEventListener("pointerdown", outside); return; }
+    if (!$("#bigsearch").contains(e.target)) setOpen(false);
+  };
+  document.addEventListener("pointerdown", outside);
+  $("#hdrop").addEventListener("pointermove", (e) => {
+    const a = e.target.closest(".hits a"); if (!a) return;
+    const i = dropLinks().indexOf(a);
+    if (i >= 0 && i !== selIdx) { selIdx = i; markTarget(); }
+  });
   renderJump(q0);
   renderGrid(q0);
   markTarget();

@@ -501,13 +501,29 @@ html.no-scroll { overflow: hidden; }
 .vz-h { position: relative; }
 .vz-clear { margin-top: 4px; }
 
-/* ---------- zoeken: snelle resultaten en wat Enter opent */
-.hits.jump { margin: 0 0 18px; }
-.hits.jump .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.enter-target { position: relative; }
-.enter-target::after { content: "Enter"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-  font: 600 .72rem var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; background: var(--surface); }
-.hit a.enter-target { box-shadow: 0 0 0 2px var(--accent-bg); padding-right: 76px; }
-.card.enter-target { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ---------- zoeken: resultaten zweven onder de zoekbalk */
+.bigsearch { z-index: 40; }
+.hdrop { position: absolute; left: 0; right: 0; top: calc(100% + 8px); text-align: left; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 48px rgba(22, 32, 43, .16), 0 2px 6px rgba(22, 32, 43, .06);
+  max-height: min(68vh, 620px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+.hdrop .hits { border: 0; border-radius: 0; background: none; overflow: visible; }
+.hdrop .hit + .hit { border-top: 0; }
+.hdrop .hit a { border-radius: 10px; padding: 10px 14px; }
+.hdrop .hit a:hover { background: none; }
+.hdrop .hits.jump { margin: 0; }
+.hdrop #jump:not(:empty) + #hits:not(:empty) { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
+.hdrop .section-h { margin: 6px 14px 2px; }
+.hdrop .section-h h2 { font-size: .8rem; font-family: var(--ui); color: var(--muted); font-weight: 600; }
+.hdrop .section-h p { font-size: .78rem; }
+.hdrop .empty { margin: 8px 14px 12px; }
+.hdrop .more { margin: 6px 8px 8px; }
+.hdrop .hit .frag { font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Geselecteerd: dezelfde lichtpaarse kleur als de focusrand van de zoekbalk */
+.hdrop .hit a.enter-target { background: var(--future-bg); box-shadow: inset 3px 0 0 var(--future); position: relative; padding-right: 78px; }
+.hdrop .hit a.enter-target .title { color: #2f3290; }
+.enter-target::after { content: "Enter ↵"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  font: 600 .72rem var(--ui); color: var(--future); border: 1px solid #d6d7f3; border-radius: 6px; padding: 1px 6px; background: var(--surface); }
+.card.enter-target { outline: 2px solid var(--future); outline-offset: 2px; }
 .card.enter-target::after { top: 14px; transform: none; }
-@media (hover: none) { .enter-target::after { display: none; } }
+@media (hover: none) { .enter-target::after { display: none; } .hdrop .hit a.enter-target { padding-right: 14px; } }
+@media (max-width: 640px) { .hdrop { max-height: 62vh; left: -4px; right: -4px; } }
