@@ -588,5 +588,11 @@ html.no-scroll { overflow: hidden; }
 .apv-list span { color: var(--faint); font-weight: 400; }
 .apv-list small { color: var(--muted); }
 .apv-list li.none { color: var(--muted); }
+/* Desktop/tablet: "wordt opgehaald" op een eigen regel, tegels per rij even hoog (mobiel is één kolom) */
+@media (min-width: 561px) {
+  .apv-list li { display: flex; }
+  .apv-list a, .apv-list span { flex: 1; }
+  .apv-list small { display: block; margin-top: 2px; font-size: .78rem; }
+}
 @media (hover: hover) { .apv-list a:hover { border-color: var(--future); background: var(--future-bg); } }
 .apv-list a:focus-visible { outline: 2px solid var(--future); outline-offset: 2px; }
