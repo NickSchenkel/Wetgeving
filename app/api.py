@@ -174,6 +174,17 @@ def status_payload(conn) -> dict:
     cur = runs[0] if runs and runs[0]["status"] == "running" else None
     if cur:  # een lopende eerste sync is geen probleem
         warnings = [w for w in warnings if not w["text"].startswith("Er zijn nog geen gegevens")]
+    # Een APV zonder geldende versie: meestal heeft de gemeente een nieuwe APV (nieuw CVDR-id) vastgesteld
+    t = today().isoformat()
+    for b, info in WET_INFO.items():
+        if info.get("groep") != "apv":
+            continue
+        heeft = conn.execute("SELECT max(geldig_tot) FROM toestanden WHERE bwb_id=? AND status='ok' AND deleted=0",
+                             (b,)).fetchone()[0]
+        if heeft and heeft < t:
+            warnings.append({"level": "warning", "text":
+                             f"De APV van {info['gemeente']} ({b}) is vervallen per {heeft}. De gemeente heeft "
+                             "waarschijnlijk een nieuwe APV vastgesteld; zet het nieuwe CVDR-id in app/config.py."})
     onbevestigd = conn.execute("SELECT count(*) FROM toestanden WHERE integriteit='identiteit' AND deleted=0").fetchone()[0]
     # Fouten uit de laatste afgeronde run, één regel per regeling (met het aantal mislukte versies)
     fouten = [dict(r) for r in conn.execute(
@@ -250,7 +261,7 @@ def api_regelingen():
         ids = list(WET_INFO) + sorted((b for b in rows if b not in WET_INFO),
                                       key=lambda b: (rows[b]["citeertitel"] or rows[b]["titel"] or b).lower())
         if settings.scope != "all":
-            ids = [b for b in ids if b in rows or b in settings.scope]
+            ids = [b for b in ids if b in settings.scope]  # bv. een vervangen APV-id niet meer tonen
         out = []
         for b in ids:
             r = rows.get(b, {"bwb_id": b})

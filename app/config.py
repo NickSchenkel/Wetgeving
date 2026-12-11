@@ -92,7 +92,7 @@ APV_GEMEENTEN = [
     ("CVDR647349", "Leiderdorp"),
     ("CVDR33359", "Leidschendam-Voorburg"),
     ("CVDR712438", "Lisse"),
-    ("CVDR747656", "Midden-Delfland"),
+    ("CVDR769179", "Midden-Delfland"),  # stelt elk jaar een nieuwe APV vast (nieuw id)
     ("CVDR224536", "Nieuwkoop"),
     ("CVDR648196", "Noordwijk"),
     ("CVDR669577", "Oegstgeest"),
