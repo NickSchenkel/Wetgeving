@@ -1,16 +1,11 @@
 {
-  "gepubliceerd": "2026-12-09T18:04:07+01:00",
-  "laatste_sync": "2026-12-09T18:01:22+01:00",
+  "gepubliceerd": "2026-12-11T20:54:16+01:00",
+  "laatste_sync": "2026-12-11T20:51:31+01:00",
   "resultaat": "ok",
   "aantallen": {
-    "regelingen": 23,
-    "versies": 1523,
-    "teksten": 214863
+    "regelingen": 52,
+    "versies": 1763,
+    "teksten": 231940
   },
-  "waarschuwingen": [
-    {
-      "level": "info",
-      "text": "Steekproef vond 1 verschil met wetten.overheid.nl (onder de drempel van 2). Bekijk het hieronder."
-    }
-  ]
+  "waarschuwingen": []
 }
