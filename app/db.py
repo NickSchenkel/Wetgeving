@@ -197,8 +197,14 @@ def kv_set(conn, k: str, v) -> None:
 
 def upsert_text(conn, plain: str, html: str, xml: str) -> int:
     h = hashlib.sha256(xml.encode()).hexdigest()
-    row = conn.execute("SELECT id FROM texts WHERE hash=?", (h,)).fetchone()
+    row = conn.execute("SELECT id, plain, html FROM texts WHERE hash=?", (h,)).fetchone()
     if row:
+        if row["plain"] != plain or row["html"] != html:
+            # Zelfde bron-XML, andere weergave: opgeslagen door een eerdere versie van de parser.
+            # De weergave van de huidige parser geldt; anders erft een nieuwe versie een verouderde tekst.
+            conn.execute("INSERT INTO texts_fts(texts_fts, rowid, plain) VALUES ('delete', ?, ?)", (row["id"], row["plain"]))
+            conn.execute("UPDATE texts SET plain=?, html=? WHERE id=?", (plain, html, row["id"]))
+            conn.execute("INSERT INTO texts_fts(rowid, plain) VALUES (?, ?)", (row["id"], plain))
         return row["id"]
     cur = conn.execute("INSERT INTO texts(hash, plain, html, xml) VALUES (?,?,?,?)", (h, plain, html, xml))
     return cur.lastrowid

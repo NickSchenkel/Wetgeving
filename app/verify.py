@@ -124,6 +124,7 @@ def check_reparse(conn: sqlite3.Connection, run_id=None, n: int = 20) -> dict:
         if stored != fresh:
             diff = sorted(set(stored) ^ set(fresh)) or [p for p in fresh if stored.get(p) != fresh[p]]
             _record(conn, run_id, "reparse", row, "afwijking", f"Verschil in: {', '.join(diff[:5])}")
+            log.warning("Herparse wijkt af: %s %s, verschil in %s", row["bwb_id"], row["label"], ", ".join(diff[:5]))
             res["afwijking"] += 1
         else:
             _record(conn, run_id, "reparse", row, "ok",

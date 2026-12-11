@@ -24,6 +24,7 @@ import logging
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
 
 from . import alerts, db
 from .bwb import cvdr, parser, repository, sru
@@ -53,6 +54,54 @@ def _store_raw(bwb_id: str, label: str, data: bytes) -> str:
 def read_raw(bwb_id: str, label: str) -> bytes | None:
     p = _raw_path(bwb_id, label)
     return gzip.decompress(p.read_bytes()) if p.exists() else None
+
+
+def parser_versie() -> str:
+    """Vingerafdruk van de parsercode. Verandert die, dan wordt alles opnieuw ingelezen (zie reparse_stored)."""
+    h = hashlib.sha256()
+    for mod in (parser, cvdr):
+        h.update(Path(mod.__file__).read_bytes())
+    return h.hexdigest()[:16]
+
+
+def reparse_stored(conn: sqlite3.Connection) -> dict | None:
+    """Na een wijziging van de parser: alle opgeslagen versies opnieuw inlezen uit de lokale bronbestanden
+    (geen nieuwe download). Zonder dit blijven oudere versies de weergave van de vorige parser houden en
+    vindt de herparse-controle daar 'afwijkingen' in die geen beschadiging zijn."""
+    versie = parser_versie()
+    if db.kv_get(conn, "parser_versie") == versie:
+        return None
+    rows = conn.execute("SELECT id, bwb_id, label, hash_lokaal, hashcode FROM toestanden"
+                        " WHERE status='ok' AND deleted=0 ORDER BY bwb_id, label").fetchall()
+    res = {"versies": len(rows), "ingelezen": 0, "overgeslagen": 0, "fout": 0}
+
+    def parse(r):
+        data = read_raw(r["bwb_id"], r["label"])
+        if data is None or hashlib.sha512(data).hexdigest() != (r["hash_lokaal"] or r["hashcode"]):
+            return r, None, None  # ontbreekt of beschadigd: de hashcontrole meldt dat al
+        try:
+            return r, parser.parse_toestand(data), None
+        except Exception as e:  # noqa: BLE001
+            return r, None, e
+
+    with ThreadPoolExecutor(max_workers=max(1, settings.download_concurrency)) as pool:
+        for r, parsed, err in pool.map(parse, rows):
+            if err is not None:
+                log.warning("Opnieuw inlezen %s %s mislukt, vorige tekst blijft staan: %s", r["bwb_id"], r["label"], err)
+                res["fout"] += 1
+            elif parsed is None:
+                res["overgeslagen"] += 1
+            else:
+                with db.transaction(conn):
+                    _store_nodes(conn, r["id"], parsed)
+                res["ingelezen"] += 1
+    db.kv_set(conn, "parser_versie", versie)
+    # Eerdere herparse-afwijkingen zijn hiermee opgelost: de database volgt weer de bronbestanden
+    conn.execute("UPDATE checks SET result='hersteld', detail=coalesce(detail, '') || ' (hersteld: opnieuw ingelezen"
+                 " na parserwijziging)' WHERE kind='reparse' AND result='afwijking'")
+    conn.commit()
+    log.info("Parser gewijzigd: opgeslagen versies opnieuw ingelezen: %s", res)
+    return res
 
 
 def _store_nodes(conn: sqlite3.Connection, toestand_id: int, parsed: parser.ParsedToestand) -> None:
@@ -272,6 +321,7 @@ def run(kind: str = "delta", ids: list[str] | None = None, conn: sqlite3.Connect
                 log.info("… %d/%d regelingen", i, len(targets))
         if kind == "full" or (kind == "delta" and _reconcile_due(conn)):
             db.kv_set(conn, "last_full_reconcile", today().isoformat())
+        reparse_stored(conn)
         with db.transaction(conn):
             removed = db.gc_texts(conn)
         log.info("Opgeruimd: %d ongebruikte teksten; %d manifesten ongewijzigd (304)", removed, stats.ongewijzigd)

@@ -125,3 +125,33 @@ def test_herdownload_uit_te_zetten(fake, conn, monkeypatch):
     before = len(fake.requests)
     assert verify.check_upstream(conn) == {"ok": 0, "afwijking": 0, "fout": 0}
     assert len(fake.requests) == before
+
+
+def test_na_parserwijziging_worden_opgeslagen_versies_opnieuw_ingelezen(fake, conn):
+    """Een verbeterde parser mag geen 'afwijkingen' opleveren in eerder opgeslagen versies."""
+    sync.run("full", conn=conn)
+    # Zo ziet de database eruit na een parserwijziging: oude weergave, oude vingerafdruk
+    conn.execute("UPDATE texts SET html=replace(html, 'Geen feit', 'Geen enkel feit')")
+    conn.execute("UPDATE kv SET v='\"oud\"' WHERE k='parser_versie'")
+    conn.commit()
+    assert verify.check_reparse(conn, n=50)["afwijking"] == 4
+    from app import api
+    assert any("Integriteitscontrole" in w["text"] for w in api.api_status()["waarschuwingen"])
+    before = len(fake.requests)
+    assert sync.run("delta", conn=conn)["status"] == "ok"
+    assert verify.check_reparse(conn, n=50) == {"ok": 4, "afwijking": 0, "fout": 0}
+    assert not any("/xml/" in u for u in fake.requests[before:])  # uit de lokale bronbestanden, geen download
+    assert not any("Integriteitscontrole" in w["text"] for w in api.api_status()["waarschuwingen"])
+    assert checks(conn, "reparse", "hersteld")
+    # Ongewijzigde parser: geen tweede keer
+    assert sync.reparse_stored(conn) is None
+
+
+def test_bestaande_tekst_krijgt_weergave_van_huidige_parser(conn):
+    from app import db
+    a = db.upsert_text(conn, "oude tekst", "<p>oud</p>", "<al>x</al>")
+    b = db.upsert_text(conn, "nieuwe tekst", "<p>nieuw</p>", "<al>x</al>")
+    assert a == b
+    assert tuple(conn.execute("SELECT plain, html FROM texts WHERE id=?", (a,)).fetchone()) == ("nieuwe tekst", "<p>nieuw</p>")
+    hits = [r[0] for r in conn.execute("SELECT rowid FROM texts_fts WHERE texts_fts MATCH 'nieuwe'")]
+    assert hits == [a] and not list(conn.execute("SELECT rowid FROM texts_fts WHERE texts_fts MATCH 'oude'"))
