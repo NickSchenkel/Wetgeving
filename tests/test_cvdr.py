@@ -133,3 +133,19 @@ def test_api_en_thema(lokaal, conn, monkeypatch):
     assert r["versie"]["bron_xml_url"].endswith("CVDR11313_72.xml")
     hits = c.get("/api/zoek", params={"q": "bivakmuts"}).json()
     assert any(h["bwb_id"] == APV for h in hits["resultaten"])
+    # Zonder keuze zoekt de app in de APV van Den Haag; met een andere gemeente gekozen niet
+    hits = c.get("/api/zoek", params={"q": "bivakmuts", "apv": "CVDR185002"}).json()
+    assert not any(h["bwb_id"] == APV for h in hits["resultaten"])
+    hits = c.get("/api/zoek", params={"q": "bivakmuts", "regeling": APV, "apv": "CVDR185002"}).json()
+    assert any(h["bwb_id"] == APV for h in hits["resultaten"])
+    w = next(x for x in c.get("/api/regelingen").json() if x["bwb_id"] == APV)
+    assert (w["groep"], w["gemeente"]) == ("apv", "Den Haag")
+
+
+def test_apv_gemeenten_eenheid_den_haag():
+    from app.config import APV_DEFAULT, APV_GEMEENTEN, DEFAULT_SCOPE, WET_INFO
+    ids = [i for i, _ in APV_GEMEENTEN]
+    assert len(ids) == len(set(ids)) == 27  # 9 Haaglanden + 18 Hollands Midden
+    assert APV_DEFAULT in ids and all(cvdr.is_cvdr(i) for i in ids)
+    assert all(i in DEFAULT_SCOPE and WET_INFO[i]["groep"] == "apv" for i in ids)
+    assert len({WET_INFO[i]["prioriteit"] for i in ids}) == 1  # één plek in de lijst

@@ -185,7 +185,8 @@ async function sZoek(params) {
   const terms = parseQuery(q);
   const peil = datum || todayISO();
   if (!terms.length) return { regelingen: regs, resultaten: [], peildatum: peil };
-  const targets = regeling ? [regeling] : meta.regelingen.filter((w) => w.aanwezig).map((w) => w.bwb_id);
+  const apv = params.get("apv") || APV_DEFAULT;  // alleen de gekozen gemeente-APV, niet alle 27
+  const targets = regeling ? [regeling] : meta.regelingen.filter((w) => w.aanwezig && (!isApv(w) || w.bwb_id === apv)).map((w) => w.bwb_id);
   const packs = await Promise.all(targets.map((b) => searchItems(b, datum).then((items) => [b, items], () => [b, []])));
   const hits = [];
   for (const [bwb, items] of packs) {
@@ -295,6 +296,7 @@ function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)
 function saveRecent(list) { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (_) {} }
 function touchRecent(entry) {
   let list = loadRecent();
+  if (isApvId(entry.bwb)) list = list.filter((x) => x.bwb === entry.bwb || !isApvId(x.bwb));  // één APV-tabblad
   const i = list.findIndex((x) => x.bwb === entry.bwb);
   if (i >= 0) list[i] = { ...list[i], ...entry, t: Date.now() };
   else {
@@ -341,9 +343,43 @@ async function getRegeling(bwb, q) {
 // ------------------------------------------------------------------ home
 let wetten = null;
 async function getWetten(force) {
-  if (!wetten || force) wetten = await api("/api/regelingen");
+  if (!wetten || force) { wetten = await api("/api/regelingen"); colorIdx = null; }
   return wetten;
 }
+
+// ------------------------------------------------------------------ APV per gemeente
+// Alle gemeenten van de eenheid hebben een eigen APV. Op de homepage staat één APV-kaart: die van
+// de gekozen gemeente (per apparaat bewaard, standaard Den Haag). Wisselen doe je op de APV-pagina.
+const APV_KEY = "wetgeving.apv.v1", APV_DEFAULT = "CVDR11313";
+const isApv = (w) => w?.groep === "apv";
+const isApvId = (bwb) => isApv((wetten || []).find((w) => w.bwb_id === bwb));
+const apvs = () => (wetten || []).filter(isApv).sort((a, b) => a.gemeente.localeCompare(b.gemeente, "nl"));
+function apvChosen() {
+  let id = null; try { id = localStorage.getItem(APV_KEY); } catch (_) {}
+  return apvs().some((w) => w.bwb_id === id) ? id : APV_DEFAULT;
+}
+function setApv(id) { try { localStorage.setItem(APV_KEY, id); } catch (_) {} }
+// Lijst met alleen de gekozen APV, op de vaste plek van de APV
+function withOneApv(list) {
+  const ch = list.find((w) => w.bwb_id === apvChosen());
+  let done = false;
+  return list.flatMap((w) => (!isApv(w) ? [w] : done ? [] : ((done = true), [ch || w])));
+}
+// "apv", "apv delft", "2:48 apv den haag", of alleen de gemeente ("delft"). Zonder gemeente telt
+// alleen de gekozen APV mee, zodat "2:48 apv" naar jouw gemeente gaat.
+function apvScore(w, rest) {
+  const r = fold(rest).replace(/\s+/g, " ").trim();
+  const m = r.match(/^(apv|a\.p\.v\.?|algemene plaatselijke verordening)(?:\s+|$)(.*)$/);
+  const gq = (m ? m[2] : r).replace(/^(van|voor)\s+/, "").replace(/^(de\s+)?gemeente\s+/, "").trim();
+  const mine = w.bwb_id === apvChosen();
+  if (!gq) return m && mine ? 3 : 0;
+  const g = fold(w.gemeente), gw = g.split(/[^a-z0-9]+/).filter(Boolean);
+  const hit = g.replace(/[^a-z0-9]/g, "").startsWith(gq.replace(/[^a-z0-9]/g, ""))
+    || gq.split(/[^a-z0-9]+/).filter(Boolean).every((t) => gw.some((x) => x.startsWith(t)));
+  if (hit) return m ? 3 : 1.5;
+  return mine && !m ? wetScore(w, rest) : 0;
+}
+const citeScore = (w, rest) => (isApv(w) ? apvScore(w, rest) : wetScore(w, rest));
 
 function cardHtml(w) {
   const meta = [];
@@ -358,6 +394,12 @@ function cardHtml(w) {
     ${w.omschrijving ? `<span class="desc">${esc(w.omschrijving)}</span>` : ""}
     <span class="meta">${meta.join("")}</span>`;
   return w.aanwezig ? `<a class="card" href="#/r/${w.bwb_id}">${inner}</a>` : `<div class="card pending" aria-disabled="true">${inner}</div>`;
+}
+
+function apvCardHtml(w) {
+  const n = apvs().length;
+  return cardHtml({ ...w, afkorting: "APV", naam: w.naam,
+    omschrijving: `Openbare orde, overlast en evenementen in ${w.gemeente}.${n > 1 ? ` Kies uit ${n} gemeenten in de APV zelf.` : ""}` });
 }
 
 function matchWet(w, q) {
@@ -392,7 +434,7 @@ function parseCitation(q, list) {
   for (const [nr, rest] of tries) {
     for (const w of list) {
       if (!w.aanwezig) continue;
-      const sc = wetScore(w, rest);
+      const sc = citeScore(w, rest);
       if (sc && (!best || sc > best.sc)) best = { wet: w, nr, sc };
     }
   }
@@ -454,7 +496,7 @@ async function viewHome(params) {
     }
     $("#gridh").textContent = "Wetboeken";
     $("#gridp").textContent = "Meest gebruikt bij de politie eerst";
-    $("#grid").innerHTML = list.map(cardHtml).join("");
+    $("#grid").innerHTML = withOneApv(list).map((w) => (isApv(w) ? apvCardHtml(w) : cardHtml(w))).join("");
   };
 
 
@@ -466,7 +508,7 @@ async function viewHome(params) {
     const my = ++seq;
     const datum = $("#hd").value, vervallen = $("#hv").checked;
     let r;
-    try { r = await api(`/api/zoek?${qs({ q, datum, vervallen: vervallen ? "true" : "", offset })}`); } catch (e) {
+    try { r = await api(`/api/zoek?${qs({ q, datum, vervallen: vervallen ? "true" : "", offset, apv: apvChosen() })}`); } catch (e) {
       box.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return;
     }
     if (my !== seq || !input.isConnected) return;
@@ -489,13 +531,13 @@ async function viewHome(params) {
   const renderJump = (q) => {
     const cite = q && parseCitation(q, list);
     const items = [];
-    if (cite) items.push(`<a href="#/r/${cite.wet.bwb_id}?art=${encodeURIComponent(cite.nr)}"><div class="where">Direct naar</div>
+    if (cite) items.push(`<a href="#/r/${cite.wet.bwb_id}?${qs({ art: cite.nr, kies: isApv(cite.wet) && cite.wet.bwb_id !== apvChosen() ? "1" : "" })}"><div class="where">Direct naar</div>
         <div class="title">Artikel ${esc(cite.nr)} ${esc(cite.wet.naam)}
         <span class="wt" style="--wc:${wetColor(cite.wet.bwb_id)}">${esc(cite.wet.afkorting)}</span></div></a>`);
     else if (q && q.length <= 40) {
-      const sc = (w) => wetScore(w, q) || (matchWet(w, q) ? 0.5 : 0);
+      const sc = (w) => citeScore(w, q) || ((!isApv(w) || w.bwb_id === apvChosen()) && matchWet(w, q) ? 0.5 : 0);
       list.filter((w) => w.aanwezig && sc(w)).sort((a, b) => sc(b) - sc(a)).slice(0, 3)
-        .forEach((w) => items.push(`<a href="#/r/${w.bwb_id}"><div class="where">Wetboek</div>
+        .forEach((w) => items.push(`<a href="#/r/${w.bwb_id}${isApv(w) && w.bwb_id !== apvChosen() ? "?kies=1" : ""}"><div class="where">Wetboek</div>
           <div class="title">${esc(w.naam)} <span class="wt" style="--wc:${wetColor(w.bwb_id)}">${esc(w.afkorting)}</span></div></a>`));
       const words = fold(q).split(/\s+/).filter(Boolean);
       // Alleen titel en trefwoorden, niet de omschrijving (anders vindt "artikel" elk thema)
@@ -591,8 +633,16 @@ function getThemas() { if (!themasP) themasP = api("/api/themas").catch((e) => {
 
 // Vaste kleur per wetboek (volgorde van de wetboekenlijst), zodat WVW 1994 overal dezelfde kleur heeft.
 const WET_KLEUREN = ["#2d5f9a", "#8a4a96", "#9a5b1c", "#1e7566", "#a8394a", "#5a6e22", "#5546b8", "#22748f", "#7a5a3a", "#3f6b47"];
+let colorIdx = null;
 function wetColor(bwb) {
-  const i = (wetten || []).findIndex((w) => w.bwb_id === bwb);
+  if (!colorIdx && wetten) {  // alle APV's delen de plek (en kleur) van de APV-kaart
+    colorIdx = new Map();
+    let apvAt = null;
+    wetten.filter((w) => !isApv(w) || w.bwb_id === APV_DEFAULT).forEach((w, i) => colorIdx.set(w.bwb_id, i));
+    apvAt = colorIdx.get(APV_DEFAULT);
+    if (apvAt != null) wetten.filter(isApv).forEach((w) => colorIdx.set(w.bwb_id, apvAt));
+  }
+  const i = colorIdx?.get(bwb) ?? -1;
   const k = i >= 0 ? i : [...bwb].reduce((a, c) => a + c.charCodeAt(0), 0);
   return WET_KLEUREN[k % WET_KLEUREN.length];
 }
@@ -616,6 +666,14 @@ const slug = (s) => fold(String(s)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 const artKey = (a, w) => [slug(w.afkorting), slug(a.nr), ...(a.leden || [])].join("-");
 const ledenTekst = (l) => !l?.length ? "" : (l.length === 1 ? "lid " : "leden ") + l.join(", ").replace(/, ([^,]*)$/, " en $1");
 
+// Thema's gebruiken de APV-artikelen van Den Haag. Heb je een andere gemeente gekozen, dan zeggen we dat.
+function apvElders(bwb) {
+  const ch = apvChosen();
+  if (!isApvId(bwb) || ch === bwb) return "";
+  const w = (wetten || []).find((x) => x.bwb_id === bwb), mine = (wetten || []).find((x) => x.bwb_id === ch);
+  return `<p class="tc-apv">Dit artikel komt uit de APV van ${esc(w.gemeente)}. In ${esc(mine.gemeente)} geldt een eigen APV, met mogelijk andere regels en nummers.
+    <a href="#/r/${ch}">Bekijk de APV van ${esc(mine.gemeente)}</a></p>`;
+}
 function themaArtHtml(a, w, t) {
   const key = artKey(a, w);
   const fut = t.toekomstig?.[a.wet];
@@ -633,6 +691,7 @@ function themaArtHtml(a, w, t) {
     </header>
     <p class="tc-naam">${esc(w.naam)}${titel ? " · " : ""}${titel}</p>
     <p class="tc-why">${esc(a.toelichting)}</p>
+    ${apvElders(a.wet)}
     ${a.html ? `<div class="law">${a.html}</div>` : `<p class="empty">Dit artikel staat niet in de geldende versie van ${esc(w.afkorting)}. Mogelijk is het vernummerd of vervallen. <a href="#/r/${a.wet}?art=${encodeURIComponent(a.nr)}">Zoek in ${esc(w.afkorting)}</a></p>`}
     <footer class="tc-tools">
       ${a.path ? `<a href="#/r/${a.wet}?${qs({ pad: a.path })}">Lees verder in ${esc(w.afkorting)}</a>` : ""}
@@ -1110,8 +1169,10 @@ async function viewRegeling(bwb, params) {
   main.innerHTML = `<p class="loading">Laden…</p>`;
   const q = qs({ label: params.get("label"), datum: params.get("datum") });
   let r;
-  try { r = await getRegeling(bwb, q); } catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
+  try { [r] = await Promise.all([getRegeling(bwb, q), isLokaal(bwb) ? getWetten().catch(() => null) : null]); }
+  catch (e) { main.innerHTML = `<p class="err-box">${esc(e.message)}</p>`; return; }
   const reg = r.regeling, v = r.versie;
+  if (isApv(reg) && params.get("kies")) setApv(bwb);  // bewust een andere gemeente gekozen
   const nodes = (r.nodes || []).filter((n) => !HIDDEN.has(n.type));
   curNodes = nodes;
   const textOf = (type) => {
@@ -1154,7 +1215,7 @@ async function viewRegeling(bwb, params) {
     `<div class="verv-run"><span>${esc(n.kop)}</span><a href="#/r/${bwb}?${qs({ label: r.toekomstige_versie.label, pad: n.path })}">Bekijk</a></div>`).join("")}` : "";
 
   main.innerHTML = `<div class="wb-head">
-      <div>${reg.afkorting ? `<div class="afk">${esc(reg.afkorting)}</div>` : ""}<h1>${esc(title)}</h1></div>
+      <div>${isApv(reg) ? gemeenteKiezer(reg) : reg.afkorting ? `<div class="afk">${esc(reg.afkorting)}</div>` : ""}<h1>${esc(title)}</h1></div>
       <div class="wb-meta">${stateBadge}${futBadge}<button class="btn" id="vbtn" type="button">${ICON_CLOCK}Versies</button></div>
     </div>
     ${notices}
@@ -1183,11 +1244,62 @@ async function viewRegeling(bwb, params) {
     </div>`;
   setImages(main, bwb, v.label);
   wireWetboek(bwb, r, nodes);
+  if (isApv(reg)) { const off = wireGemeenteKiezer(bwb); const prevClean = wbCleanup; wbCleanup = () => { off(); prevClean?.(); }; }
 
   const target = params.get("pad") || (params.get("art") && findArt(nodes, params.get("art"))?.path) || resumePad;
   if (target && targetOf(target)) jumpTo(target, false);
   else window.scrollTo(0, 0);
   if (params.get("art") && !target) { $("#ws").value = params.get("art"); note(`Artikel ${params.get("art")} staat niet in deze versie.`); }
+}
+
+// Gemeentekiezer boven de titel van een APV. Kiezen = onthouden en direct naar die APV,
+// bij hetzelfde artikelnummer als je ergens in zat.
+function gemeenteKiezer(reg) {
+  return `<div class="gk"><button type="button" class="gk-btn" id="gkbtn" aria-haspopup="listbox" aria-expanded="false">
+      APV <b>${esc(reg.gemeente)}</b><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+    <div class="gk-pop" id="gkpop" hidden>
+      <input id="gkq" type="search" placeholder="Zoek gemeente" autocomplete="off" aria-label="Zoek gemeente" aria-controls="gklist">
+      <ul id="gklist" role="listbox" aria-label="Gemeenten"></ul></div></div>`;
+}
+function wireGemeenteKiezer(bwb) {
+  const btn = $("#gkbtn"), pop = $("#gkpop"), inp = $("#gkq"), ul = $("#gklist");
+  if (!btn) return () => {};
+  let sel = 0;
+  const items = () => $$("#gklist [data-apv]");
+  const render = () => {
+    const words = fold(inp.value).split(/[^a-z0-9]+/).filter(Boolean);
+    const list = apvs().filter((w) => { const gw = fold(w.gemeente).split(/[^a-z0-9]+/); return words.every((t) => gw.some((x) => x.startsWith(t))); });
+    ul.innerHTML = list.length ? list.map((w) => `<li role="option" aria-selected="false" ${w.aanwezig ? `data-apv="${esc(w.bwb_id)}"` : `aria-disabled="true"`}
+        class="${w.bwb_id === bwb ? "cur" : ""}">${esc(w.gemeente)}${w.aanwezig ? "" : `<small>wordt opgehaald</small>`}${w.bwb_id === bwb ? `<small>huidige</small>` : ""}</li>`).join("")
+      : `<li class="none">Geen gemeente gevonden</li>`;
+    sel = Math.max(0, items().findIndex((x) => x.dataset.apv === bwb && !inp.value));
+    mark();
+  };
+  const mark = () => items().forEach((x, i) => { x.classList.toggle("sel", i === sel); x.setAttribute("aria-selected", String(i === sel)); if (i === sel) x.scrollIntoView({ block: "nearest" }); });
+  const open = (o) => {
+    pop.hidden = !o; btn.setAttribute("aria-expanded", String(o));
+    if (o) { inp.value = ""; render(); inp.focus(); } else btn.focus();
+  };
+  const pick = (id) => {
+    if (!id) return;
+    open(false);
+    if (id === bwb) return;
+    setApv(id);
+    const nr = loadRecent().find((x) => x.bwb === bwb)?.nr;
+    location.hash = `#/r/${id}${nr ? "?" + qs({ art: nr }) : ""}`;
+  };
+  btn.addEventListener("click", () => open(pop.hidden));
+  inp.addEventListener("input", () => { sel = 0; render(); });
+  inp.addEventListener("keydown", (e) => {
+    const n = items().length;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && n) { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : n - 1)) % n; mark(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(items()[sel]?.dataset.apv); }
+    else if (e.key === "Escape") { e.preventDefault(); open(false); }
+  });
+  ul.addEventListener("click", (e) => pick(e.target.closest("[data-apv]")?.dataset.apv));
+  const outside = (e) => { if (!pop.hidden && !e.target.closest(".gk")) { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); } };
+  document.addEventListener("pointerdown", outside);
+  return () => document.removeEventListener("pointerdown", outside);
 }
 
 function findArt(nodes, nr) {

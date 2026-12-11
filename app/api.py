@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, scheduler, sync, themas
 from .bwb.parser import path_to_anchor, wetten_url
-from .config import BEKENDMAKINGEN_URL, REPO_URL, TZ, WET_INFO, settings, today
+from .config import APV_DEFAULT, BEKENDMAKINGEN_URL, REPO_URL, TZ, WET_INFO, settings, today
 
 log = logging.getLogger("api")
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -251,7 +251,8 @@ def api_regelingen():
             info = WET_INFO.get(b, {})
             out.append({**r, "naam": r.get("citeertitel") or r.get("titel") or info.get("officiele_naam") or b,
                         "afkorting": info.get("afkorting"), "omschrijving": info.get("omschrijving"),
-                        "politie": b in WET_INFO, "aanwezig": bool(r.get("label"))})
+                        "politie": b in WET_INFO, "aanwezig": bool(r.get("label")),
+                        **({"groep": info["groep"], "gemeente": info["gemeente"]} if info.get("groep") else {})})
         return out
     finally:
         conn.close()
@@ -433,7 +434,8 @@ def fts_query(q: str) -> str | None:
 
 @app.get("/api/zoek")
 def api_zoek(q: str, datum: str | None = None, regeling: str | None = None, soort: str | None = None,
-             vervallen: bool = False, limit: int = Query(30, le=100), offset: int = 0):
+             vervallen: bool = False, limit: int = Query(30, le=100), offset: int = 0, apv: str | None = None):
+    """apv: de gekozen gemeente-APV. Zonder 'regeling' zoekt de app alleen in die APV, niet in alle 27."""
     ref = _parse_date(datum).isoformat()
     fq = fts_query(q)
     conn = _conn()
@@ -455,6 +457,11 @@ def api_zoek(q: str, datum: str | None = None, regeling: str | None = None, soor
         if regeling:
             where.append("s.bwb_id=?")
             args.append(_check_id(regeling))
+        else:
+            andere = [b for b, i in WET_INFO.items() if i.get("groep") == "apv" and b != (apv or APV_DEFAULT)]
+            if andere:
+                where.append(f"s.bwb_id NOT IN ({','.join('?' * len(andere))})")
+                args.extend(andere)
         if soort:
             where.append("r.soort=?")
             args.append(soort)

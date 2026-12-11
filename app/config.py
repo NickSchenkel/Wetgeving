@@ -72,12 +72,54 @@ POLITIE_WETTEN = [
     ("BWBR0005416", "Gemw", "Gemeentewet", "Gemeente, burgemeester en openbare orde"),
     ("BWBR0001840", "Gw", "Grondwet", "Grondrechten en staatsinrichting"),
 ]
+# APV's van alle gemeenten in de politie-eenheid Den Haag (Haaglanden en Hollands Midden).
+# Op de homepage één kaart "APV"; de gemeente kies je op de APV-pagina (per apparaat bewaard).
+# CVDR-id's van de geldende APV, gecontroleerd op lokaleregelgeving.overheid.nl (december 2026).
+# Stelt een gemeente een nieuwe APV vast (nieuw CVDR-id), dan wordt de oude hier 'ingetrokken'
+# getoond; vervang dan het id.
+APV_DEFAULT = "CVDR11313"
+APV_GEMEENTEN = [
+    ("CVDR733345", "Alphen aan den Rijn"),
+    ("CVDR436906", "Bodegraven-Reeuwijk"),
+    ("CVDR185002", "Delft"),
+    ("CVDR11313", "Den Haag"),
+    ("CVDR738422", "Gouda"),
+    ("CVDR710712", "Hillegom"),
+    ("CVDR153405", "Kaag en Braassem"),
+    ("CVDR333496", "Katwijk"),
+    ("CVDR759616", "Krimpenerwaard"),
+    ("CVDR645899", "Leiden"),
+    ("CVDR647349", "Leiderdorp"),
+    ("CVDR33359", "Leidschendam-Voorburg"),
+    ("CVDR712438", "Lisse"),
+    ("CVDR747656", "Midden-Delfland"),
+    ("CVDR224536", "Nieuwkoop"),
+    ("CVDR648196", "Noordwijk"),
+    ("CVDR669577", "Oegstgeest"),
+    ("CVDR602413", "Pijnacker-Nootdorp"),
+    ("CVDR728359", "Rijswijk"),
+    ("CVDR710710", "Teylingen"),
+    ("CVDR640781", "Voorschoten"),
+    ("CVDR654493", "Waddinxveen"),
+    ("CVDR725819", "Wassenaar"),
+    ("CVDR631146", "Westland"),
+    ("CVDR129535", "Zoetermeer"),
+    ("CVDR642453", "Zoeterwoude"),
+    ("CVDR386407", "Zuidplas"),
+]
 WET_INFO = {b: {"afkorting": a, "officiele_naam": n, "omschrijving": o, "prioriteit": i}
             for i, (b, a, n, o) in enumerate(POLITIE_WETTEN)}
+_apv_prio = WET_INFO[APV_DEFAULT]["prioriteit"]
+WET_INFO[APV_DEFAULT].update(groep="apv", gemeente="Den Haag")
+for _id, _gem in APV_GEMEENTEN:
+    if _id not in WET_INFO:
+        WET_INFO[_id] = {"afkorting": f"APV {_gem}", "officiele_naam": f"Algemene plaatselijke verordening {_gem}",
+                         "omschrijving": f"Openbare orde, overlast en evenementen in {_gem} (gemeentelijk)",
+                         "prioriteit": _apv_prio, "groep": "apv", "gemeente": _gem}
 
 # Standaardselectie als BWB_SCOPE niet gezet is. Kies "all" voor het hele BWB
 # (ca. 150.000 toestanden; reken op tientallen GB en een lange eerste sync).
-DEFAULT_SCOPE = [b for b, *_ in POLITIE_WETTEN]
+DEFAULT_SCOPE = list(WET_INFO)
 
 
 @dataclass
