@@ -327,6 +327,8 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
   .card .name { font-size: .9rem; }
   .card .desc { display: none; }
   .section-h p { display: none; }
+  .statuspill.ok { padding: 9px; gap: 0; }
+  .statuspill.ok .pill-txt { display: none; }
   main { padding: 0 12px 48px; }
   .doc { padding: 0 14px 20px; border-left: 0; border-right: 0; border-radius: 0; margin: 0 -12px; }
   .law { font-size: 1.02rem; }
