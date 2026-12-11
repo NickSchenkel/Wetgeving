@@ -266,7 +266,7 @@ async function loadStatus() {
   clearTimeout(statusTimer);
   const pill = $("#statuspill");
   try { statusCache = await api("/api/status"); } catch (e) {
-    pill.className = "statuspill error"; pill.innerHTML = `<i aria-hidden="true"></i>Offline`; pill.title = "Server niet bereikbaar";
+    pill.className = "statuspill error"; pill.innerHTML = `<i aria-hidden="true"></i>Offline`; pill.removeAttribute("aria-label"); pill.title = "Server niet bereikbaar";
     statusTimer = setTimeout(loadStatus, 30000);
     return;
   }
@@ -274,12 +274,16 @@ async function loadStatus() {
   if (s.bezig) {
     const p = s.bezig.totaal ? ` ${s.bezig.klaar}/${s.bezig.totaal}` : "";
     pill.className = "statuspill busy";
+    pill.removeAttribute("aria-label");
     pill.innerHTML = `<i aria-hidden="true"></i>Bijwerken${p}`;
     pill.title = `Wetten worden opgehaald sinds ${nlTime(s.bezig.gestart)}`;
   } else {
     const lvl = w.some((x) => x.level === "error") ? "error" : w.some((x) => x.level === "warning") ? "warning" : "ok";
     pill.className = `statuspill ${lvl}`;
-    pill.innerHTML = `<i aria-hidden="true"></i>${lvl === "ok" ? "Up-to-date" : lvl === "warning" ? "Let op" : "Probleem"}`;
+    pill.innerHTML = lvl === "ok"
+      ? `<i aria-hidden="true"></i><span class="pill-txt">Up-to-date</span>`
+      : `<i aria-hidden="true"></i>${lvl === "warning" ? "Let op" : "Probleem"}`;
+    pill.setAttribute("aria-label", lvl === "ok" ? "Up-to-date" : lvl === "warning" ? "Let op" : "Probleem");
     pill.title = s.laatste_geslaagde_sync ? `Bijgewerkt ${nlTime(s.laatste_geslaagde_sync.finished)}` : "Nog niet bijgewerkt";
   }
   if (wasBusy && !s.bezig) regCache.clear();
