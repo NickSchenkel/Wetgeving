@@ -262,29 +262,30 @@ const fragment = (s) => esc(s).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</ma
 
 // ------------------------------------------------------------------ status
 let statusCache = null, statusTimer = null, wasBusy = false;
+// Op mobiel verbergt de CSS de tekst en blijft alleen het bolletje over; het aria-label
+// houdt de status voorleesbaar.
+function setPill(pill, kind, text, title) {
+  pill.className = `statuspill ${kind}`;
+  pill.innerHTML = `<i aria-hidden="true"></i><span class="pill-txt">${esc(text)}</span>`;
+  pill.setAttribute("aria-label", text);
+  pill.title = title;
+}
 async function loadStatus() {
   clearTimeout(statusTimer);
   const pill = $("#statuspill");
   try { statusCache = await api("/api/status"); } catch (e) {
-    pill.className = "statuspill error"; pill.innerHTML = `<i aria-hidden="true"></i>Offline`; pill.removeAttribute("aria-label"); pill.title = "Server niet bereikbaar";
+    setPill(pill, "error", "Offline", "Server niet bereikbaar");
     statusTimer = setTimeout(loadStatus, 30000);
     return;
   }
   const s = statusCache, w = s.waarschuwingen;
   if (s.bezig) {
     const p = s.bezig.totaal ? ` ${s.bezig.klaar}/${s.bezig.totaal}` : "";
-    pill.className = "statuspill busy";
-    pill.removeAttribute("aria-label");
-    pill.innerHTML = `<i aria-hidden="true"></i>Bijwerken${p}`;
-    pill.title = `Wetten worden opgehaald sinds ${nlTime(s.bezig.gestart)}`;
+    setPill(pill, "busy", `Bijwerken${p}`, `Wetten worden opgehaald sinds ${nlTime(s.bezig.gestart)}`);
   } else {
     const lvl = w.some((x) => x.level === "error") ? "error" : w.some((x) => x.level === "warning") ? "warning" : "ok";
-    pill.className = `statuspill ${lvl}`;
-    pill.innerHTML = lvl === "ok"
-      ? `<i aria-hidden="true"></i><span class="pill-txt">Up-to-date</span>`
-      : `<i aria-hidden="true"></i>${lvl === "warning" ? "Let op" : "Probleem"}`;
-    pill.setAttribute("aria-label", lvl === "ok" ? "Up-to-date" : lvl === "warning" ? "Let op" : "Probleem");
-    pill.title = s.laatste_geslaagde_sync ? `Bijgewerkt ${nlTime(s.laatste_geslaagde_sync.finished)}` : "Nog niet bijgewerkt";
+    setPill(pill, lvl, lvl === "ok" ? "Up-to-date" : lvl === "warning" ? "Let op" : "Probleem",
+      s.laatste_geslaagde_sync ? `Bijgewerkt ${nlTime(s.laatste_geslaagde_sync.finished)}` : "Nog niet bijgewerkt");
   }
   if (wasBusy && !s.bezig) regCache.clear();
   if ((wasBusy && !s.bezig) || (s.bezig && $("#grid"))) onSyncDone();
