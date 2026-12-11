@@ -175,6 +175,11 @@ def status_payload(conn) -> dict:
     if cur:  # een lopende eerste sync is geen probleem
         warnings = [w for w in warnings if not w["text"].startswith("Er zijn nog geen gegevens")]
     onbevestigd = conn.execute("SELECT count(*) FROM toestanden WHERE integriteit='identiteit' AND deleted=0").fetchone()[0]
+    # Fouten uit de laatste afgeronde run, één regel per regeling (met het aantal mislukte versies)
+    fouten = [dict(r) for r in conn.execute(
+        "SELECT bwb_id, count(*) AS aantal, min(label) AS label, substr(min(error), 1, 600) AS error FROM sync_errors"
+        " WHERE run_id=(SELECT max(id) FROM sync_runs WHERE finished IS NOT NULL) GROUP BY bwb_id ORDER BY bwb_id")] \
+        if last else []
     return {
         "bezig": {"gestart": cur["started"], "soort": cur["kind"], "klaar": cur["regelingen"] or 0,
                   "totaal": cur["totaal"]} if cur else None,
@@ -186,6 +191,7 @@ def status_payload(conn) -> dict:
         "waarschuwingen": warnings,
         "controles": checks[:100],
         "aantallen": dict(counts),
+        "sync_fouten": fouten,
         "scope": settings.scope if settings.scope == "all" else list(settings.scope),
         "volgende_sync": scheduler.next_run(),
         "disclaimer": DISCLAIMER,

@@ -1616,6 +1616,10 @@ async function viewStatus() {
     <h2>Synchronisaties</h2>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Gestart</th><th>Soort</th><th>Resultaat</th><th>Regelingen</th><th>Nieuw</th><th>Gewijzigd</th><th>Ingetrokken</th><th>Fouten</th><th>Melding</th></tr></thead>
     <tbody>${s.runs.map((r) => `<tr><td>${nlTime(r.started)}</td><td>${esc(r.kind)}</td><td class="r-${r.status}">${esc(r.status)}</td><td>${r.regelingen}</td><td>${r.nieuw}</td><td>${r.bijgewerkt}</td><td>${r.ingetrokken}</td><td>${r.fouten}</td><td>${esc(r.message || "")}</td></tr>`).join("") || `<tr><td colspan="9">Nog geen synchronisaties.</td></tr>`}</tbody></table></div>
+    ${s.sync_fouten?.length ? `<h2>Niet verwerkt in de laatste synchronisatie</h2>
+    <p class="hint">Deze versies konden niet worden ingelezen; de app toont de laatst correct opgehaalde tekst.</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Regeling</th><th>Versies</th><th>Eerste fout</th></tr></thead>
+    <tbody>${s.sync_fouten.map((f) => `<tr><td>${esc((wetten || []).find((w) => w.bwb_id === f.bwb_id)?.afkorting || f.bwb_id)}</td><td>${f.aantal}</td><td>${esc(f.error || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <h2>Steekproef tegen wetten.overheid.nl</h2>
     <p class="hint">Na elke update worden enkele geldende artikelen vergeleken met wetten.overheid.nl. Weigert die site het verzoek (bot-controle of HTTP 403), dan wordt dat niet omzeild en staat de controle op ‘pending’ tot een volgende update; vergelijk eventueel zelf via de links.</p>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Tijd</th><th>Artikel</th><th>Resultaat</th><th>Toelichting</th><th></th></tr></thead>

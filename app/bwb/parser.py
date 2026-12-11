@@ -471,7 +471,7 @@ def parse_toestand(xml: bytes) -> ParsedToestand:
         i = next((k for k, (a, b) in enumerate(zip(total, shown)) if a != b), min(len(total), len(shown)))
         raise ParseError(
             f"Tekstdekking onvolledig in {bwb_id}: bron {len(total)} tekens, getoond {len(shown)}; "
-            f"eerste verschil rond …{total[max(0, i-30):i+30]}…")
+            f"eerste verschil rond …{total[max(0, i-30):i+30]}… (bron) / …{shown[max(0, i-30):i+30]}… (getoond)")
 
     cit = wetgeving.find("citeertitel")
     intit = wetgeving.find("intitule")
