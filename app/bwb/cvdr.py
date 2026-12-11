@@ -129,6 +129,24 @@ def _segment(el) -> str | None:
     return f"{word or el.tag.capitalize()}{nr}"
 
 
+_KOPWOORD = re.compile(r"\s*(hoofdstuk|afdeling|sub-?afdeling|paragraaf|sub-?paragraaf|titel|deel|boek|bijlage|artikel)"
+                      r"\s*([0-9IVXLC][\w.:]*)", re.I)
+
+
+def _segment_uit_tekst(el) -> tuple[str, str] | None:
+    """Kop zonder <label>/<nr>, met alles in <titel> ('Afdeling 1. Voorkomen of …'): woord en nummer
+    uit de tekst halen. Anders het elementnaam als padsegment ('Toelichting'), zodat de kop zichtbaar blijft."""
+    kop = el.find("kop")
+    tekst = re.sub(r"\s+", " ", "".join(kop.itertext())).strip() if kop is not None else ""
+    if not tekst:
+        return None
+    m = _KOPWOORD.match(tekst)
+    if m:
+        woord = m.group(1).capitalize()
+        return f"{woord}{_clean_nr(m.group(2))}", f"{woord} {_clean_nr(m.group(2))}"
+    return el.tag.capitalize(), ""
+
+
 def to_toestand(root):
     """CVDR-XML → toestand-achtige XML voor de parser (zie moduledocstring)."""
     root = copy.deepcopy(root)
@@ -177,7 +195,11 @@ def to_toestand(root):
                     c.tag = "divisie"  # onbekende omhulling met artikelen: container voor de parser
                 seg = _segment(c)
                 kop = c.find("kop")
-                if seg and c.tag != "artikel" and not re.search(r"\d", seg) and kop is not None and not "".join(
+                afgeleid = None
+                if not seg:
+                    afgeleid = _segment_uit_tekst(c)
+                    seg = afgeleid[0] if afgeleid else None
+                if seg and not afgeleid and c.tag != "artikel" and not re.search(r"\d", seg) and kop is not None and not "".join(
                         kop.find("titel").itertext() if kop.find("titel") is not None else "").strip():
                     # Kop met alleen een woord (bv. 'Deel' zonder nummer of titel) om alle hoofdstukken heen:
                     # de omhulling blijft transparant, de kop wordt een losse regel (tekst blijft zichtbaar)
@@ -187,8 +209,9 @@ def to_toestand(root):
                     path = put(c, f"{parent}/{seg}")
                     nr = c.find("kop/nr")
                     lab = c.find("kop/label")
-                    c.set("label", " ".join(x for x in ((lab.text or "").strip() if lab is not None else "",
-                                                       _clean_nr(nr.text) if nr is not None else "") if x))
+                    c.set("label", afgeleid[1] if afgeleid else " ".join(x for x in (
+                        (lab.text or "").strip() if lab is not None else "",
+                        _clean_nr(nr.text) if nr is not None else "") if x))
             elif c.tag == "lid":
                 nr = _clean_nr(c.findtext("lidnr"))
                 if nr:

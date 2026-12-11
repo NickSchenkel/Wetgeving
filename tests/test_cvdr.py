@@ -149,3 +149,16 @@ def test_apv_gemeenten_eenheid_den_haag():
     assert APV_DEFAULT in ids and all(cvdr.is_cvdr(i) for i in ids)
     assert all(i in DEFAULT_SCOPE and WET_INFO[i]["groep"] == "apv" for i in ids)
     assert len({WET_INFO[i]["prioriteit"] for i in ids}) == 1  # één plek in de lijst
+
+
+def test_koppen_zonder_label_en_nummer_blijven_zichtbaar():
+    # Afdeling met alles in <titel>, en een toelichting met een kop en genummerde onderdelen
+    xml = V72.replace(b"<regeling-tekst>", b"""<regeling-tekst><afdeling><kop><titel>Afdeling 1. Voorkomen of bestrijden
+      van ongeregeldheden</titel></kop><artikel><kop><label>Artikel</label><nr>9:1</nr><titel>Proef</titel></kop>
+      <al>Tekst.</al></artikel></afdeling><toelichting><kop><titel>Toelichting</titel></kop>
+      <lijst><li nr="a.">eerste</li></lijst></toelichting>""", 1)
+    p = parser.parse_toestand(xml)
+    paths = {n.path: n for n in p.nodes}
+    assert paths["/Afdeling1"].kind == "container" and paths["/Afdeling1"].label == "Afdeling 1"
+    assert "/Afdeling1/Artikel9:1" in paths
+    assert "Toelichting" in paths["/Toelichting"].plain

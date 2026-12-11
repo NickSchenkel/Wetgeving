@@ -1063,7 +1063,7 @@ function articleGridHtml(nodes) {
   const topOf = (n) => { let x = n; while (x.parent_path && byPath.get(x.parent_path)) x = byPath.get(x.parent_path); return x === n ? null : x; };
   let out = "", lastParent, lastTop;
   for (const n of nodes) {
-    if (n.kind !== "unit" || n.type === "kopregel") continue;  // kopregel: losse kop zonder nummer (CVDR)
+    if (n.kind !== "unit" || n.type === "kopregel" || n.type === "kop") continue;  // kopregel: losse kop zonder nummer (CVDR)
     const top = topOf(n);
     if (top && top !== lastTop && top.kind === "container") {
       out += `<div class="ag-h" data-for="${esc(top.path)}"${top.status === "vervallen" ? " data-verv hidden" : ""}>${esc(top.label || top.kop || "")}${top.titel ? ` <span>${esc(top.titel)}</span>` : ""}</div>`;
@@ -1110,6 +1110,8 @@ function unitHtml(n, r) {
   if (n.toekomst === "verdwijnt" && fut) b.push(badge("b-toekomstig", "Vervalt per " + nl(fut.geldig_van)));
   const sinds = n.inwerking && n.status !== "vervallen" && n.inwerking <= today() ? `<span class="hint" title="Datum waarop deze tekst van kracht werd">sinds ${nl(n.inwerking)}</span>` : "";
   const bron = (n.bronnen || []).find((x) => x.url);
+  // Losse kop zonder eigen nummer (CVDR): als tussenkop tonen, niet als artikel
+  if (n.type === "kopregel" || n.type === "kop") return `<div class="kopregel" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">${n.html || ""}</div>`;
   // De aanhef ("Wij Willem-Alexander … Alzo Wij in overweging genomen hebben …") is standaard ingeklapt
   if (n.type === "aanhef") {
     const full = plainOf(n.html || "").replace(/\s+/g, " ").trim(), preview = full.slice(0, 140);

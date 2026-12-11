@@ -458,6 +458,10 @@ def parse_toestand(xml: bytes) -> ParsedToestand:
             elif vd:
                 add_unit(c, vd, parent, depth)
             elif _has_node_desc(c):
+                kop = c.find("kop")  # kop van een omhulling zonder eigen pad: als losse regel tonen
+                if kop is not None and strip_ws(source_text(kop)):
+                    counter["anon"] += 1
+                    add_unit(kop, f"{parent or ''}/kop#{counter['anon']}", parent, depth)
                 walk(c, parent, depth)  # transparante wrapper (wettekst, regeling, …)
             elif strip_ws(source_text(c)):
                 counter["anon"] += 1  # tekst zonder eigen pad: toch tonen
