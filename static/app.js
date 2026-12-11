@@ -1051,6 +1051,16 @@ function unitHtml(n, r) {
   if (n.toekomst === "verdwijnt" && fut) b.push(badge("b-toekomstig", "Vervalt per " + nl(fut.geldig_van)));
   const sinds = n.inwerking && n.status !== "vervallen" && n.inwerking <= today() ? `<span class="hint" title="Datum waarop deze tekst van kracht werd">sinds ${nl(n.inwerking)}</span>` : "";
   const bron = (n.bronnen || []).find((x) => x.url);
+  // De aanhef ("Wij Willem-Alexander … Alzo Wij in overweging genomen hebben …") is standaard ingeklapt
+  if (n.type === "aanhef") {
+    const full = plainOf(n.html || "").replace(/\s+/g, " ").trim(), preview = full.slice(0, 140);
+    return `<article class="unit fold collapsed" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">
+    <button type="button" class="u-head fold-head" data-fold aria-expanded="false">
+      <span class="u-title">${esc(unitName(n))}</span><span class="fold-prev">${esc(preview)}${full.length > 140 ? "…" : ""}</span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="fold-body"><div class="law">${n.html || ""}</div></div>
+  </article>`;
+  }
   return `<article class="unit" id="${esc(n.anchor)}" data-pad="${esc(n.path)}">
     <div class="u-head"><span class="u-title">${esc(unitName(n))}</span>
       <span class="badges">${b.join("")}${n.type === "artikel" && n.nr ? pinBtn(r.regeling.bwb_id, n.nr, "u-pin") : ""}</span></div>
@@ -1205,6 +1215,7 @@ function jumpTo(path, flash = true) {
   const el = targetOf(path);
   if (!el) { note("Niet gevonden in deze versie."); return; }
   revealUnit(el);
+  unfold(el);
   window.__wbRefresh?.();
   el.scrollIntoView({ block: "start" });
   if (flash && el.classList.contains("unit")) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
@@ -1539,6 +1550,17 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
+document.addEventListener("click", (e) => {
+  const h = e.target.closest("[data-fold]");
+  if (!h) return;
+  const u = h.closest(".fold"), open = u.classList.toggle("collapsed") === false;
+  h.setAttribute("aria-expanded", String(open));
+});
+// Wie naar een ingeklapt stuk springt, krijgt het opengeklapt te zien
+function unfold(el) {
+  const u = el?.closest?.(".fold.collapsed");
+  if (u) { u.classList.remove("collapsed"); $("[data-fold]", u)?.setAttribute("aria-expanded", "true"); }
+}
 wireDrawer();
 renderPinState();
 loadStatus().then(route);

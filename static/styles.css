@@ -527,3 +527,12 @@ html.no-scroll { overflow: hidden; }
 .card.enter-target::after { top: 14px; transform: none; }
 @media (hover: none) { .enter-target::after { display: none; } .hdrop .hit a.enter-target { padding-right: 14px; } }
 @media (max-width: 640px) { .hdrop { max-height: 62vh; left: -4px; right: -4px; } }
+
+/* ---------- aanhef standaard ingeklapt */
+.fold-head { width: 100%; display: flex; align-items: baseline; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: inherit; cursor: pointer; }
+.fold-prev { flex: 1; min-width: 0; color: var(--muted); font: .92rem/1.5 var(--law); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold-head .chev { flex: none; align-self: center; width: 18px; height: 18px; stroke: var(--muted); stroke-width: 2; fill: none; transition: transform .15s; transform: rotate(180deg); }
+.fold.collapsed .fold-head .chev { transform: none; }
+.fold-head:hover .u-title, .fold-head:hover .chev { color: var(--ink); stroke: var(--ink); }
+.fold:not(.collapsed) .fold-prev { visibility: hidden; }
+.fold.collapsed .fold-body { display: none; }
