@@ -93,12 +93,22 @@ button { cursor: pointer; }
 .hero h1 { font: 600 clamp(2rem, 4.5vw, 2.9rem)/1.1 var(--law); color: var(--ink); margin: 0 0 22px; letter-spacing: -.01em; }
 .bigsearch { position: relative; }
 .bigsearch svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
-.bigsearch input { width: 100%; padding: 17px 20px 17px 52px; font-size: 1.12rem; border: 1px solid var(--line); border-radius: 16px;
+.bigsearch > input { width: 100%; padding: 17px 20px 17px 52px; font-size: 1.12rem; border: 1px solid var(--line); border-radius: 16px;
   background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
-.bigsearch input:focus { outline: none; border-color: var(--future); box-shadow: 0 0 0 4px var(--future-bg), var(--shadow); }
-.searchopts { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: .9rem; }
-.searchopts input[type=date] { border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: var(--surface); }
-.searchopts label { display: inline-flex; gap: 6px; align-items: center; }
+.bigsearch > input:focus { outline: none; border-color: var(--future); box-shadow: 0 0 0 4px var(--future-bg), var(--shadow); }
+.bigsearch input#hq { padding-right: 56px; }
+.so-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 10px;
+  background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.so-btn svg { position: static; transform: none; color: currentColor; fill: currentColor; }
+.so-btn[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+@media (hover: hover) { .so-btn:hover { background: var(--hover); color: var(--ink); } }
+.so-btn:focus-visible { outline: 2px solid var(--future); outline-offset: 1px; }
+.so-btn.on::after { content: ""; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--future); box-shadow: 0 0 0 2px var(--surface); }
+.so-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 45; display: grid; gap: 12px; padding: 14px 16px; min-width: 240px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); color: var(--ink); font-size: .92rem; }
+.so-pop label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.so-pop label:has(input[type=checkbox]) { justify-content: flex-start; }
+.so-pop input[type=date] { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); font: inherit; }
 
 .section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 36px 0 14px; }
 .section-h h2 { margin: 0; font-size: 1.15rem; color: var(--ink); }

@@ -476,11 +476,13 @@ async function viewHome(params) {
       <div class="bigsearch" id="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
         <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"
           role="combobox" aria-expanded="false" aria-controls="hdrop" aria-autocomplete="list">
+        <button type="button" class="so-btn" id="sobtn" aria-label="Zoekopties" aria-haspopup="true" aria-expanded="false" aria-controls="sopop">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+        <div class="so-pop" id="sopop" role="group" aria-label="Zoekopties" hidden>
+          <label>Geldend op <input type="date" id="hd" value="${esc(params.get("datum") || "")}"></label>
+          <label><input type="checkbox" id="hv" ${params.get("vervallen") ? "checked" : ""}> Ook vervallen artikelen</label>
+        </div>
         <div class="hdrop" id="hdrop" role="listbox" aria-label="Zoekresultaten" hidden><div id="jump"></div><div id="hits"></div></div></div>
-      <div class="searchopts">
-        <label>Geldend op <input type="date" id="hd" value="${esc(params.get("datum") || "")}"></label>
-        <label><input type="checkbox" id="hv" ${params.get("vervallen") ? "checked" : ""}> Ook vervallen artikelen</label>
-      </div>
     </section>
     <div id="recent"></div>
     <div class="section-h home-switch">
@@ -634,9 +636,20 @@ async function viewHome(params) {
     if (!t && q.length >= 3) { await searchArticles(q); t = target(); }  // nog geen resultaten: eerst zoeken
     if (t) location.hash = t.getAttribute("href");
   });
-  $("#hd").addEventListener("change", update);
-  $("#hv").addEventListener("change", update);
-  input.addEventListener("focus", () => setOpen(true));
+  // Zoekopties achter het menu rechts in de zoekbalk; een stip op de knop als er een optie aan staat
+  const sobtn = $("#sobtn"), sopop = $("#sopop");
+  const soMark = () => sobtn.classList.toggle("on", !!$("#hd").value || $("#hv").checked);
+  const soOpen = (o) => { sopop.hidden = !o; sobtn.setAttribute("aria-expanded", String(o)); if (o) setOpen(false); };
+  sobtn.addEventListener("click", () => soOpen(sopop.hidden));
+  sopop.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); soOpen(false); sobtn.focus(); } });
+  document.addEventListener("pointerdown", function soOut(e) {
+    if (!sobtn.isConnected) { document.removeEventListener("pointerdown", soOut); return; }
+    if (!sopop.hidden && !e.target.closest("#sopop, #sobtn")) soOpen(false);
+  });
+  soMark();
+  $("#hd").addEventListener("change", () => { soMark(); update(); });
+  $("#hv").addEventListener("change", () => { soMark(); update(); });
+  input.addEventListener("focus", () => { soOpen(false); setOpen(true); });
   const outside = (e) => {
     if (!$("#bigsearch")) { document.removeEventListener("pointerdown", outside); return; }
     if (!$("#bigsearch").contains(e.target)) setOpen(false);
