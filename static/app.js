@@ -23,6 +23,8 @@ const ICON_CLOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" 
 const ICON_LIST = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`;
 const today = () => statusCache?.vandaag || new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
 
+const narrow = () => matchMedia("(max-width: 560px)").matches;
+
 async function api(path) {
   if (ST) return staticApi(path);
   const r = await fetch(path, { headers: { Accept: "application/json" } });
@@ -479,7 +481,7 @@ async function viewHome(params) {
   main.innerHTML = `<section class="hero">
       <h1 class="sr">Zoek in de wet</h1>
       <div class="bigsearch" id="bigsearch">${ICON_SEARCH}<label class="sr" for="hq">Zoek een wetboek, artikel of zin</label>
-        <input id="hq" type="search" value="${esc(q0)}" placeholder="Zoek een wetboek, artikel of zin, bv. 310 Sr" autocomplete="off" enterkeyhint="search"
+        <input id="hq" type="search" value="${esc(q0)}" placeholder="${narrow() ? "Zoek wetboek, artikel of zin" : "Zoek een wetboek, artikel of zin, bv. 310 Sr"}" autocomplete="off" enterkeyhint="search"
           role="combobox" aria-expanded="false" aria-controls="hdrop" aria-autocomplete="list">
         <button type="button" class="so-btn" id="sobtn" aria-label="Zoekopties" aria-haspopup="true" aria-expanded="false" aria-controls="sopop">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
@@ -1155,6 +1157,19 @@ function articleGridHtml(nodes) {
   return `<div class="agrid">${out}</div>`;
 }
 
+// Een scheidingsstreepje alleen tonen tussen twee zichtbare artikelen: geen dubbele
+// streepjes waar een titel alleen vervallen (verborgen) artikelen heeft.
+function tidyGaps(root) {
+  $$(".agrid", root).forEach((g) => {
+    let pending = null, seen = false;
+    for (const el of g.children) {
+      if (el.classList.contains("ag-gap")) { el.hidden = true; if (seen) pending = el; seen = false; }
+      else if (el.classList.contains("ag-h")) { pending = null; seen = false; }
+      else if (!el.hidden) { if (pending) { pending.hidden = false; pending = null; } seen = true; }
+    }
+  });
+}
+
 function tocHtml(items, depth, openTop) {
   let out = "", run = [];
   const flush = () => {
@@ -1301,7 +1316,7 @@ async function viewRegeling(bwb, params) {
       <button class="btn tocbtn" id="tocbtn" type="button" aria-controls="toc">${ICON_LIST}<span class="sr">Inhoud</span></button>
       <div class="insearch" role="combobox" aria-expanded="false" aria-haspopup="listbox">
         ${ICON_SEARCH}<label class="sr" for="ws">Zoek in ${esc(short)}</label>
-        <input id="ws" type="search" placeholder="Zoek in ${esc(short)} of typ een artikelnummer" autocomplete="off" enterkeyhint="go">
+        <input id="ws" type="search" placeholder="${narrow() ? `Zoek in ${esc(short)} of artikelnr.` : `Zoek in ${esc(short)} of typ een artikelnummer`}" autocomplete="off" enterkeyhint="go">
         <kbd>/</kbd>
         <div class="drop" id="drop" role="listbox" hidden></div>
       </div>
@@ -1440,7 +1455,8 @@ function wireWetboek(bwb, r, nodes) {
     const chip = e.target.closest("[data-pad]");
     if (chip && chip.classList.contains("chip")) { e.preventDefault(); jumpTo(chip.dataset.pad); setToc(false); }
   });
-  $("#showverv").addEventListener("change", (e) => $$(".chip.verv, .ag-h[data-verv]", toc).forEach((c) => (c.hidden = !e.target.checked)));
+  tidyGaps(toc);
+  $("#showverv").addEventListener("change", (e) => { $$(".chip.verv, .ag-h[data-verv]", toc).forEach((c) => (c.hidden = !e.target.checked)); tidyGaps(toc); });
   toc.querySelector(".seg")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-view]");
     if (!b) return;
@@ -1458,6 +1474,7 @@ function wireWetboek(bwb, r, nodes) {
   });
   const setToc = (open) => { toc.classList.toggle("open", open); document.body.classList.toggle("toc-open", open); };
   $("#tocbtn").addEventListener("click", () => setToc(!toc.classList.contains("open")));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && toc.classList.contains("open")) { setToc(false); $("#tocbtn").focus(); } }, sig);
   document.addEventListener("click", (e) => { if (toc.classList.contains("open") && !toc.contains(e.target) && !e.target.closest("#tocbtn")) setToc(false); }, sig);
 
   // --- versies
@@ -1541,6 +1558,7 @@ function wireWetboek(bwb, r, nodes) {
     let node = nodes.find((n) => n.path === current);
     const chips = $$(`.chip[data-pad="${CSS.escape(current)}"]`, toc);
     chips.forEach((c) => { c.classList.add("here"); c.hidden = false; });
+    if (chips.some((c) => c.classList.contains("verv"))) tidyGaps(toc);
     const chip = chips.find((c) => c.offsetParent !== null);
     const trail = [];
     while (node) {
@@ -1550,7 +1568,8 @@ function wireWetboek(bwb, r, nodes) {
       node = nodes.find((n) => n.path === node.parent_path);
     }
     const last = trail[trail.length - 1];
-    $("#where").innerHTML = trail.length ? trail.slice(0, -1).map((c) => `<span>${esc(c.label || c.kop || "")}</span>`).join("")
+    const dubbel = trail.length === 1 && toc.querySelector(`.tv-artikelen:not([hidden]) .ag-h[data-for="${CSS.escape(last.path)}"]`);
+    $("#where").innerHTML = trail.length && !dubbel ? trail.slice(0, -1).map((c) => `<span>${esc(c.label || c.kop || "")}</span>`).join("")
       + `<span class="cur">${esc(last.label || "")}${last.titel ? ` <em>${esc(last.titel)}</em>` : ""}</span>` : "";
     const mark = chip || [...toc.querySelectorAll(".tg.here > .th")].filter((x) => x.offsetParent !== null).pop();
     if (mark && !toc.classList.contains("open")) {
@@ -1687,7 +1706,7 @@ async function viewStatus() {
     <div class="stats">
       <div class="stat"><h3>Laatst bijgewerkt</h3><p>${lok ? nlTime(lok.finished) : "Nog niet"}</p>${s.gebouwd ? `<p class="hint" style="font-weight:400">Site gepubliceerd ${nlTime(s.gebouwd)}</p>` : ""}</div>
       <div class="stat"><h3>Volgende update</h3><p>${s.volgende_sync ? nlTime(s.volgende_sync) : s.statisch ? "Elke nacht (GitHub)" : "Via cron of handmatig"}</p></div>
-      <div class="stat"><h3>In de database</h3><p>${s.aantallen.regelingen} regelingen, ${s.aantallen.versies} versies</p>${s.hash_niet_bevestigd ? `<p class="hint" style="font-weight:400">${s.hash_niet_bevestigd} oudere versies: hash van KOOP hoort bij een ander bestand; geladen na identiteits- en tekstcontrole.</p>` : ""}</div>
+      <div class="stat"><h3>In de database</h3><p>${s.aantallen.regelingen} ${s.aantallen.regelingen === 1 ? "regeling" : "regelingen"}, ${s.aantallen.versies} ${s.aantallen.versies === 1 ? "versie" : "versies"}</p>${s.hash_niet_bevestigd ? `<p class="hint" style="font-weight:400">${s.hash_niet_bevestigd} oudere versies: hash van KOOP hoort bij een ander bestand; geladen na identiteits- en tekstcontrole.</p>` : ""}</div>
       <div class="stat"><h3>Controles (7 dagen, probleem vanaf ${s.afwijking_drempel} verschillen)</h3><p style="font-weight:500;font-size:.92rem">Bronbestanden (SHA-512): ${sum("hash")}<br>Teksten (SHA-256): ${sum("texts")}<br>Herparse: ${sum("reparse")}<br>Opnieuw gedownload: ${sum("upstream")}<br>wetten.overheid.nl: ${sum("wetten")}</p></div>
     </div>
     <div id="themacheck"></div>
@@ -1709,7 +1728,7 @@ async function viewStatus() {
     const probs = th.flatMap((t) => t.problemen.map((p) => `${t.titel}: ${p}`));
     const n = th.reduce((a, t) => a + t.artikelen, 0);
     $("#themacheck").innerHTML = `<h2>Thema’s</h2><p class="hint">${th.length} thema’s met ${n} verwijzingen naar artikelen. ${probs.length
-      ? `<span class="r-afwijking">${probs.length} verwijzing(en) kloppen niet meer met de geldende tekst:</span></p><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+      ? `<span class="r-afwijking">${probs.length === 1 ? "1 verwijzing klopt" : `${probs.length} verwijzingen kloppen`} niet meer met de geldende tekst:</span></p><ul>${probs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
       : `<span class="r-ok">Alle verwijzingen staan in de geldende tekst.</span></p>`}`;
   }).catch(() => {});
 }
