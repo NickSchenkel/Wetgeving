@@ -52,13 +52,21 @@ button { cursor: pointer; }
 .tab a { display: flex; align-items: baseline; gap: 6px; padding: 5px 26px 5px 10px; text-decoration: none; color: var(--muted); white-space: nowrap; font-size: .9rem; }
 .tab a b { color: var(--ink); font-weight: 600; }
 .tab a span { font-size: .8rem; }
-.tab:hover { background: var(--hover); }
+@media (hover: hover) { .tab:hover { background: var(--hover); } }
 .tab.active { background: var(--surface); border-color: var(--line); box-shadow: 0 1px 2px rgba(22, 32, 43, .06); }
 .tab.active a b { color: var(--accent); }
 .tab-x { position: absolute; right: 4px; width: 20px; height: 20px; border: 0; border-radius: 6px; background: none; color: var(--faint);
   line-height: 1; font-size: 1rem; opacity: 0; }
-.tab:hover .tab-x, .tab.active .tab-x, .tab-x:focus-visible { opacity: 1; }
-.tab-x:hover { background: var(--line); color: var(--ink); }
+.tab.active .tab-x, .tab-x:focus-visible { opacity: 1; }
+/* Alleen met een muis: op touch gaf de hover-verandering een eerste "lege" tik (iOS) */
+@media (hover: hover) { .tab:hover .tab-x { opacity: 1; } .tab-x:hover { background: var(--line); color: var(--ink); } }
+/* Touch: kruisje alleen op het actieve tabblad, naast de tekst (niet eroverheen) */
+@media (hover: none) {
+  .tab:not(.active) .tab-x { display: none; }
+  .tab:not(.active) a { padding-right: 10px; }
+  .tab.active .tab-x { position: static; flex: 0 0 auto; width: 28px; height: 28px; margin: 0 2px 0 -2px; }
+  .tab.active a { padding-right: 4px; }
+}
 .resume { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .resume-card { flex: 0 0 auto; min-width: 150px; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; color: var(--text); }
@@ -97,10 +105,10 @@ button { cursor: pointer; }
 .section-h p { margin: 0; color: var(--muted); font-size: .9rem; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-.card { display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; background: var(--surface); border: 1px solid var(--line);
+.card { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--r); text-decoration: none; color: var(--text); min-height: 150px; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.card:hover { border-color: #cdd5dd; box-shadow: var(--shadow); transform: translateY(-1px); }
-.card .afk { font: 600 1.65rem/1.1 var(--law); color: var(--ink); letter-spacing: -.01em; }
+@media (hover: hover) { .card:hover { border-color: #cdd5dd; box-shadow: var(--shadow); transform: translateY(-1px); } }
+.card .afk { font: 600 1.65rem/1.1 var(--law); color: var(--ink); letter-spacing: -.01em; hyphens: auto; overflow-wrap: anywhere; }
 .card .name { font-weight: 600; color: var(--ink); line-height: 1.3; }
 .card .desc { color: var(--muted); font-size: .9rem; line-height: 1.4; }
 .card .meta { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; color: var(--muted); }
@@ -315,6 +323,7 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .card { min-height: 0; padding: 14px; }
   .card .afk { font-size: 1.35rem; }
+  .card .afk.long { font-size: 1.1rem; }  /* bv. "Ambtsinstructie" past dan op één regel */
   .card .name { font-size: .9rem; }
   .card .desc { display: none; }
   .section-h p { display: none; }

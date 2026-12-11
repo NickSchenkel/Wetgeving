@@ -313,12 +313,31 @@ let currentBwb = null;
 function renderTabs() {
   const list = loadRecent();
   const el = $("#tabs");
-  el.innerHTML = list.map((x) => `<div class="tab${x.bwb === currentBwb ? " active" : ""}" data-bwb="${esc(x.bwb)}">
-      <a href="${recentHref(x)}" title="${esc(x.naam)}${recentSub(x) ? ", " + esc(recentSub(x)) : ""}"><b>${esc(x.afk || x.naam)}</b>${recentSub(x) ? `<span>${esc(recentSub(x))}</span>` : ""}</a>
-      <button class="tab-x" type="button" aria-label="Sluit ${esc(x.afk || x.naam)}" data-close="${esc(x.bwb)}">×</button></div>`).join("");
+  const inner = (x) => `<a href="${recentHref(x)}" title="${esc(x.naam)}${recentSub(x) ? ", " + esc(recentSub(x)) : ""}"><b>${esc(x.afk || x.naam)}</b>${recentSub(x) ? `<span>${esc(recentSub(x))}</span>` : ""}</a>
+      <button class="tab-x" type="button" aria-label="Sluit ${esc(x.afk || x.naam)}" data-close="${esc(x.bwb)}">×</button>`;
+  const tabs = [...el.children];
+  const prevActive = el.querySelector(".tab.active")?.dataset.bwb;
+  if (tabs.length === list.length && tabs.every((t, i) => t.dataset.bwb === list[i].bwb)) {
+    // Zelfde tabbladen: alleen bijwerken wat veranderd is. Het element vervangen terwijl je tikt
+    // (de plek in het tabje wordt bijgewerkt na het scrollen) liet de tik op mobiel verloren gaan.
+    list.forEach((x, i) => {
+      const t = tabs[i], a = t.querySelector("a"), html = inner(x);
+      t.classList.toggle("active", x.bwb === currentBwb);
+      if (t.dataset.html !== html) {
+        const tmp = document.createElement("div"); tmp.innerHTML = html;
+        const na = tmp.querySelector("a");
+        a.href = na.getAttribute("href"); a.title = na.title;
+        if (a.innerHTML !== na.innerHTML) a.innerHTML = na.innerHTML;
+        t.dataset.html = html;
+      }
+    });
+  } else {
+    el.innerHTML = list.map((x) => `<div class="tab${x.bwb === currentBwb ? " active" : ""}" data-bwb="${esc(x.bwb)}">${inner(x)}</div>`).join("");
+    [...el.children].forEach((t, i) => { t.dataset.html = inner(list[i]); });
+  }
   el.hidden = !list.length;
   const act = el.querySelector(".tab.active");
-  if (act) act.scrollIntoView({ inline: "nearest", block: "nearest" });
+  if (act && act.dataset.bwb !== prevActive) act.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
 $("#tabs").addEventListener("click", (e) => {
   const x = e.target.closest("[data-close]");
@@ -389,7 +408,8 @@ function cardHtml(w) {
     if (w.volgende_wijziging) meta.push(badge("b-toekomstig", "Wijzigt per " + nl(w.volgende_wijziging)));
     if (w.datum_intrekking) meta.push(badge("b-vervallen", "Ingetrokken"));
   }
-  const inner = `<span class="afk">${esc(w.afkorting || w.naam)}</span>
+  const afk = w.afkorting || w.naam;
+  const inner = `<span class="afk${afk.length > 9 ? " long" : ""}">${esc(afk)}</span>
     ${w.afkorting ? `<span class="name">${esc(w.naam)}</span>` : ""}
     ${w.omschrijving ? `<span class="desc">${esc(w.omschrijving)}</span>` : ""}
     <span class="meta">${meta.join("")}</span>`;
