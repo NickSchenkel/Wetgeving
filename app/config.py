@@ -64,6 +64,7 @@ POLITIE_WETTEN = [
     ("BWBR0040635", "Wvggz", "Wet verplichte geestelijke gezondheidszorg", "Crisismaatregel, zorgmachtiging en verplichte zorg"),
     ("BWBR0030250", "Wet dieren", "Wet dieren", "Dierenwelzijn, dierenmishandeling en verwaarlozing"),
     ("BWBR0022463", "Wpg", "Wet politiegegevens", "Verwerken van politiegegevens"),
+    ("BWBR0040940", "UAVG", "Uitvoeringswet Algemene verordening gegevensbescherming", "Nederlandse aanvulling op de AVG (niet voor politiegegevens: zie Wpg)"),
     ("BWBR0011823", "Vw 2000", "Vreemdelingenwet 2000", "Toezicht op vreemdelingen"),
     ("BWBR0002063", "WED", "Wet op de economische delicten", "Economische delicten"),
     ("BWBR0014194", "Wjsg", "Wet justitiële en strafvorderlijke gegevens", "Justitiële en strafvorderlijke gegevens"),
