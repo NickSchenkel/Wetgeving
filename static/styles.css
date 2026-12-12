@@ -25,10 +25,12 @@
   --shadow: 0 1px 2px rgba(22, 32, 43, .06), 0 8px 24px rgba(22, 32, 43, .06);
 }
 * { box-sizing: border-box; }
-/* html wit: iOS kleurt het gebied boven de pagina (statusbalk, naar beneden trekken) met deze kleur,
-   zodat het aansluit op de witte navigatiebalk. De grijze paginakleur staat op body. */
+/* iOS (Safari 26) kleurt het gebied achter de statusbalk met de achtergrondkleur van body (of van een
+   dichte vaste balk bovenaan). Die kleur is daarom wit, zodat hij aansluit op de navigatiebalk; het grijs
+   van de pagina ligt er als vlakke afbeelding overheen. */
 html { background: #ffffff; color: var(--text); font: 16px/1.5 var(--ui); -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+  background-color: #ffffff; background-image: linear-gradient(var(--bg), var(--bg)); }
 main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 20px 64px; }
 main:focus { outline: none; }
 a { color: var(--accent); text-underline-offset: 2px; }
@@ -41,7 +43,7 @@ button { cursor: pointer; }
 .skip:focus { left: 1rem; top: .5rem; background: var(--surface); padding: .5rem 1rem; z-index: 50; }
 
 /* ------------------------------------------------------------------ nav */
-.nav { position: sticky; top: 0; z-index: 30; height: var(--nav-h); background: rgba(255, 255, 255, .86);
+.nav { position: sticky; top: 0; z-index: 30; height: var(--nav-h); background: #ffffff;
   backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
 .nav-inner { max-width: 1240px; margin: 0 auto; height: 100%; padding: 0 20px; display: flex; align-items: center; gap: 14px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 700; flex-shrink: 0; }
@@ -352,8 +354,13 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
   /* Zoekbalk in een wetboek zweeft: geen strook erachter; tikken naast de knoppen gaat naar de tekst */
   .wb-bar { background: none; box-shadow: none; pointer-events: none; }
   .wb-bar > * { pointer-events: auto; }
-  .wb-bar .tocbtn, .insearch input { box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
-  .insearch input:focus { box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
+  /* Op de grijze pagina een zachte rand; zodra de balk boven de tekst zweeft (.stuck) een duidelijke schaduw */
+  .wb-bar .tocbtn, .insearch input { border-color: rgba(22, 32, 43, .05); box-shadow: 0 1px 2px rgba(22, 32, 43, .04);
+    transition: box-shadow .2s, border-color .2s; }
+  .wb-bar.stuck .tocbtn, .wb-bar.stuck .insearch input { border-color: var(--line);
+    box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
+  .insearch input:focus, .wb-bar.stuck .insearch input:focus { border-color: var(--future);
+    box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print {

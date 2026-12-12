@@ -1577,8 +1577,12 @@ function wireWetboek(bwb, r, nodes) {
       if (er.top < tr.top + 30 || er.bottom > tr.bottom - 30) toc.scrollTop += er.top - tr.top - tr.height / 3;
     }
   };
-  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(markActive); } };
+  const bar = $(".wb-bar");
+  const setStuck = () => bar && bar.classList.toggle("stuck", bar.getBoundingClientRect().top <= $(".nav").getBoundingClientRect().bottom + 1
+    && window.scrollY > 0 && doc.getBoundingClientRect().top < bar.getBoundingClientRect().bottom);
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { setStuck(); markActive(); }); } };
   collect();
+  setStuck();
   window.addEventListener("scroll", onScroll, { passive: true, ...sig });
   window.addEventListener("resize", onScroll, sig);
   doc.addEventListener("click", (e) => { if (e.target.closest("[data-expand]")) requestAnimationFrame(() => { collect(); onScroll(); }); });
