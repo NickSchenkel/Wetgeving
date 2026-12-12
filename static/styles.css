@@ -354,13 +354,11 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
   /* Zoekbalk in een wetboek zweeft: geen strook erachter; tikken naast de knoppen gaat naar de tekst */
   .wb-bar { background: none; box-shadow: none; pointer-events: none; }
   .wb-bar > * { pointer-events: auto; }
-  /* Op de grijze pagina een zachte rand; zodra de balk boven de tekst zweeft (.stuck) een duidelijke schaduw */
-  .wb-bar .tocbtn, .insearch input { border-color: rgba(22, 32, 43, .05); box-shadow: 0 1px 2px rgba(22, 32, 43, .04);
-    transition: box-shadow .2s, border-color .2s; }
-  .wb-bar.stuck .tocbtn, .wb-bar.stuck .insearch input { border-color: var(--line);
-    box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
-  .insearch input:focus, .wb-bar.stuck .insearch input:focus { border-color: var(--future);
-    box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
+  /* In rust dezelfde rand en schaduw als de andere zoekvelden; zodra de balk boven de tekst zweeft (.stuck) een duidelijkere schaduw */
+  .wb-bar .tocbtn, .insearch input { border-color: var(--line); box-shadow: var(--shadow); transition: box-shadow .2s; }
+  .wb-bar.stuck .tocbtn, .wb-bar.stuck .insearch input { box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
+  .insearch input:focus { box-shadow: 0 0 0 4px var(--future-bg), var(--shadow); }
+  .wb-bar.stuck .insearch input:focus { border-color: var(--future); box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print {
