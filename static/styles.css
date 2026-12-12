@@ -25,8 +25,10 @@
   --shadow: 0 1px 2px rgba(22, 32, 43, .06), 0 8px 24px rgba(22, 32, 43, .06);
 }
 * { box-sizing: border-box; }
-html { background: var(--bg); color: var(--text); font: 16px/1.5 var(--ui); -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+/* html wit: iOS kleurt het gebied boven de pagina (statusbalk, naar beneden trekken) met deze kleur,
+   zodat het aansluit op de witte navigatiebalk. De grijze paginakleur staat op body. */
+html { background: #ffffff; color: var(--text); font: 16px/1.5 var(--ui); -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 20px 64px; }
 main:focus { outline: none; }
 a { color: var(--accent); text-underline-offset: 2px; }
