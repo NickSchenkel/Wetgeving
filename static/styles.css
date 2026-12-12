@@ -349,6 +349,11 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
   main { padding: 0 12px 48px; }
   .doc { padding: 0 14px 20px; border-left: 0; border-right: 0; border-radius: 0; margin: 0 -12px; }
   .law { font-size: 1.02rem; }
+  /* Zoekbalk in een wetboek zweeft: geen strook erachter; tikken naast de knoppen gaat naar de tekst */
+  .wb-bar { background: none; box-shadow: none; pointer-events: none; }
+  .wb-bar > * { pointer-events: auto; }
+  .wb-bar .tocbtn, .insearch input { box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
+  .insearch input:focus { box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print {
