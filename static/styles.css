@@ -43,8 +43,10 @@ button { cursor: pointer; }
   backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
 .nav-inner { max-width: 1240px; margin: 0 auto; height: 100%; padding: 0 20px; display: flex; align-items: center; gap: 14px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 700; flex-shrink: 0; }
-.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: #fff; display: grid; place-items: center;
-  font: 600 19px/1 var(--law); padding-bottom: 2px; }
+/* Logo: alleen de § met een strakke gloed. De inkt van de § ligt 1,2px onder het midden van de
+   regel (Georgia), vandaar de kleine verschuiving zodat hij optisch midden in de balk staat. */
+.mark { display: block; font: 400 30px/1 Georgia, 'Times New Roman', serif; color: #5546d6; transform: translateY(-1.2px);
+  text-shadow: 0 0 1.5px rgba(122, 108, 242, .45), 0 0 5px rgba(122, 108, 242, .32), 0 0 9px rgba(122, 108, 242, .14); }
 .tabs { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs::before { content: ""; flex: 0 0 1px; align-self: center; height: 20px; background: var(--line); margin-right: 6px; }
