@@ -320,8 +320,10 @@ main > h2 { font-size: 1.1rem; color: var(--ink); margin: 26px 0 10px; }
 @media (max-width: 960px) {
   .wb { grid-template-columns: 1fr; }
   .toc { position: fixed; top: 0; left: 0; bottom: 0; width: min(360px, 88vw); max-height: none; z-index: 41; background: var(--surface);
-    padding: 16px 14px 32px; box-shadow: 12px 0 40px rgba(22, 32, 43, .18); transform: translateX(-105%); transition: transform .2s ease-out; }
-  .toc.open { transform: none; }
+    padding: 16px 14px 32px; box-shadow: 12px 0 40px rgba(22, 32, 43, .18); transform: translateX(-105%);
+    visibility: hidden; transition: transform .2s ease-out, visibility 0s .2s; }
+  /* Dicht: onzichtbaar, zodat de schaduw niet aan de rand doorschemert en Safari de grijze kop niet als kleur voor de statusbalk neemt */
+  .toc.open { transform: none; visibility: visible; transition: transform .2s ease-out; }
   .wb-bar .tocbtn { display: inline-flex; height: 46px; }
   body.toc-open::after { content: ""; position: fixed; inset: 0; background: rgba(22, 32, 43, .32); z-index: 40; }
   .doc { padding: 4px 18px 24px; border-radius: 12px; }
