@@ -544,6 +544,12 @@ html.no-scroll { overflow: hidden; }
 
 /* ---------- zoeken: resultaten zweven onder de zoekbalk */
 .bigsearch { z-index: 25; }  /* boven de inhoud, onder de vaste navigatiebalk (30) */
+/* Zoekbalk op de homepagina blijft onder de navigatiebalk staan. In rust dezelfde rand en schaduw als de andere zoekvelden,
+   zwevend boven de inhoud (.stuck) een duidelijkere schaduw, net als de zoekbalk in een wetboek op mobiel. */
+.hero { position: sticky; top: calc(var(--nav-h) + 10px); z-index: 25; }
+.bigsearch > input { transition: box-shadow .2s; }
+.hero.stuck .bigsearch > input { box-shadow: 0 6px 18px rgba(22, 32, 43, .13), 0 1px 3px rgba(22, 32, 43, .08); }
+.hero.stuck .bigsearch > input:focus { box-shadow: 0 0 0 4px var(--future-bg), 0 6px 18px rgba(22, 32, 43, .13); }
 .hdrop { position: absolute; left: 0; right: 0; top: calc(100% + 8px); text-align: left; background: var(--surface);
   border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 48px rgba(22, 32, 43, .16), 0 2px 6px rgba(22, 32, 43, .06);
   max-height: min(68vh, 620px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; }

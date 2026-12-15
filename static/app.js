@@ -501,6 +501,17 @@ async function viewHome(params) {
     <h2 class="sr" id="gridh"></h2>
     <div class="grid" id="grid"><p class="loading">Laden…</p></div>`;
   const input = $("#hq");
+  // Zoekbalk blijft bovenaan staan; zodra hij boven de inhoud zweeft (.stuck) krijgt hij een duidelijkere schaduw
+  const hero = $(".hero");
+  let heroTick = false;
+  const heroStuck = () => {
+    heroTick = false;
+    if (!hero.isConnected) { window.removeEventListener("scroll", onHeroScroll); return; }
+    hero.classList.toggle("stuck", window.scrollY > 0 && hero.getBoundingClientRect().top <= $(".nav").getBoundingClientRect().bottom + 11);
+  };
+  const onHeroScroll = () => { if (!heroTick) { heroTick = true; requestAnimationFrame(heroStuck); } };
+  window.addEventListener("scroll", onHeroScroll, { passive: true });
+  heroStuck();
   let list = [], themaList = [];
   try { list = await getWetten(true); } catch (e) { $("#grid").innerHTML = `<p class="err-box">${esc(e.message)}</p>`; }
   getThemas().then((t) => { themaList = t; renderJump(input.value.trim()); if (tab === "themas") renderGrid(); markTarget(); })
