@@ -199,14 +199,14 @@ button.badge:hover { filter: brightness(.96); }
 .tg > .th { align-items: center; } .tg > .th .chev { margin-top: 0; }
 .tg > .th .cnt { margin-left: auto; color: var(--faint); font-size: .78rem; padding-top: 2px; flex-shrink: 0; }
 .tg.vervallen > .th { opacity: .55; }
-.tg.here > .th .lbl { color: var(--accent); }
+.tg.here > .th .lbl { color: var(--future); }
 .tb { padding-left: 14px; margin-left: 13px; border-left: 1px solid var(--line); }
 .tg:not(.open) > .tb { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 8px 6px; }
 .chip { min-width: 36px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text);
   font-size: .82rem; font-weight: 600; text-align: center; text-decoration: none; line-height: 1.4; }
-.chip:hover { border-color: var(--accent); color: var(--accent); }
-.chip.here { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip:hover { border-color: var(--future); color: var(--future); }
+.chip.here { background: var(--future); border-color: var(--future); color: #fff; }
 .chip.fut { box-shadow: inset 0 -2px 0 var(--future); }
 .chip.verv { color: var(--faint); text-decoration: line-through; border-style: dashed; }
 .chip.wide { min-width: 0; font-weight: 500; }
