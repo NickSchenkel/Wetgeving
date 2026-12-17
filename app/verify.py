@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import sqlite3
 import time
 from datetime import date
@@ -30,6 +31,8 @@ from .config import WETTEN_URL, now_iso, settings, today
 
 log = logging.getLogger("verify")
 
+# De site zet redactionele tekst (<redactie> in de XML) tussen "[Red: …]"; de app toont alleen de tekst.
+RED = re.compile(r"\[Red:\s*(.*?)\]", re.S)
 CHALLENGE_MARKERS = ("anubis_challenge", "/.within.website/", "Even geduld - Wettenbank")
 
 
@@ -214,7 +217,7 @@ def extract_article_text(page_html: str, anchor: str) -> str | None:
         t = p.text_content().strip()
         if t.startswith("[") and t.endswith("]") and not t.startswith("[Vervallen per"):
             p.getparent().remove(p)
-    return el.text_content()
+    return RED.sub(r"\1", el.text_content())
 
 
 def expected_site_text(unit: dict) -> str:
@@ -272,14 +275,44 @@ def _robots() -> robotparser.RobotFileParser | None:
     return rp
 
 
+_UNITS = ("SELECT n.*, n.label AS node_label, t.plain, s.bwb_id, s.label AS t_label FROM nodes n JOIN texts t ON t.id=n.text_id"
+          " JOIN toestanden s ON s.id=n.toestand_id"
+          " WHERE n.kind='unit' AND n.type='artikel' AND s.actueel=1 AND s.deleted=0 AND s.status='ok'"
+          " AND s.bwb_id NOT LIKE 'CVDR%'"  # lokale regelgeving staat niet op wetten.overheid.nl
+          " AND n.status != 'nogniet'"  # nog niet in werking: de site toont dan geen tekst, alleen een melding
+          " AND s.geldig_van<=? AND s.geldig_tot>=?")
+
+
+def _unit(r) -> dict:
+    d = dict(r)
+    d["label"] = d.pop("t_label")  # toestandlabel, bv. 2026-07-01_1
+    return d
+
+
+def recheck_units(conn) -> list[dict]:
+    """Artikelen met een verschil of fout in de afgelopen 7 dagen: die worden elke run opnieuw vergeleken,
+    zodat een verschil dat door een betere vergelijking verdwijnt als 'hersteld' wordt gemarkeerd."""
+    t = today().isoformat()
+    # Nog niet in werking getreden: de site toont geen tekst, dus er valt niets te vergelijken
+    conn.execute(
+        "UPDATE checks SET result='hersteld', detail=coalesce(detail, '') || ' (hersteld: nog niet in werking,"
+        " wetten.overheid.nl toont dan geen tekst)' WHERE kind='wetten' AND result IN ('afwijking', 'fout')"
+        " AND EXISTS (SELECT 1 FROM toestanden s JOIN nodes n ON n.toestand_id=s.id WHERE s.bwb_id=checks.bwb_id"
+        " AND s.label=checks.label AND n.path=checks.path AND n.status='nogniet')")
+    keys = conn.execute("SELECT DISTINCT bwb_id, label, path FROM checks WHERE kind='wetten' AND result IN ('afwijking', 'fout')"
+                        " AND created >= datetime('now', '-7 day')").fetchall()
+    out = []
+    for k in keys:
+        r = conn.execute(_UNITS + " AND s.bwb_id=? AND s.label=? AND n.path=?", (t, t, k[0], k[1], k[2])).fetchone()
+        if r:
+            out.append(_unit(r))
+    return out
+
+
 def sample_units(conn, n: int):
     """Helft recent gewijzigde artikelen (grootste risico), helft willekeurig; alleen geldende versies."""
     t = today().isoformat()
-    base = ("SELECT n.*, n.label AS node_label, t.plain, s.bwb_id, s.label AS t_label FROM nodes n JOIN texts t ON t.id=n.text_id"
-            " JOIN toestanden s ON s.id=n.toestand_id"
-            " WHERE n.kind='unit' AND n.type='artikel' AND s.actueel=1 AND s.deleted=0 AND s.status='ok'"
-            " AND s.bwb_id NOT LIKE 'CVDR%'"  # lokale regelgeving staat niet op wetten.overheid.nl
-            " AND s.geldig_van<=? AND s.geldig_tot>=?")
+    base = _UNITS
     recent = conn.execute(base + " AND n.inwerking >= date(?, '-60 day') ORDER BY random() LIMIT ?",
                           (t, t, t, (n + 1) // 2)).fetchall()
     seen = {r["id"] for r in recent}
@@ -287,9 +320,7 @@ def sample_units(conn, n: int):
             if r["id"] not in seen]
     out = []
     for r in (recent + rest)[:n]:
-        d = dict(r)
-        d["label"] = d.pop("t_label")  # toestandlabel, bv. 2026-07-01_1
-        out.append(d)
+        out.append(_unit(r))
     return out
 
 
@@ -298,7 +329,9 @@ def check_wetten(conn: sqlite3.Connection, run_id=None, n: int | None = None) ->
     res = {"ok": 0, "afwijking": 0, "pending": 0, "fout": 0, "overgeslagen": 0}
     if not settings.sample_enabled or n <= 0:
         return res
-    units = sample_units(conn, n)
+    again = recheck_units(conn)
+    seen = {(u["bwb_id"], u["label"], u["path"]) for u in again}
+    units = again + [u for u in sample_units(conn, n) if (u["bwb_id"], u["label"], u["path"]) not in seen]
     rp = _robots()
     ua = settings.full_user_agent
     for i, u in enumerate(units):
@@ -330,6 +363,10 @@ def check_wetten(conn: sqlite3.Connection, run_id=None, n: int | None = None) ->
             res["fout"] += 1
             continue
         same, detail = compare_variants(site_variants(u), site)
+        if same:
+            conn.execute("UPDATE checks SET result='hersteld', detail=coalesce(detail, '') || ?"
+                         " WHERE kind='wetten' AND result IN ('afwijking', 'fout') AND bwb_id=? AND label=? AND path=?",
+                         (f" (hersteld: opnieuw vergeleken op {today():%d-%m-%Y}, nu gelijk)", u["bwb_id"], u["label"], u["path"]))
         _record(conn, run_id, "wetten", u, "ok" if same else "afwijking", detail, u["path"], url)
         res["ok" if same else "afwijking"] += 1
     conn.commit()

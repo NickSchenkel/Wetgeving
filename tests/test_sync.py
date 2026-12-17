@@ -162,3 +162,39 @@ def test_steekproef_negeert_meldingen_en_punt_na_nummer():
              "nr": "5.1.14", "titel": "(uitreiking van stukken)", "status": "goed", "inwerking": "2020-01-01"}
     assert compare_variants(site_variants(unit2), "Artikel 5.1.14. (uitreiking van stukken) 1 Het betekenen")[0]
     assert not compare_variants(site_variants(unit2), "Artikel 5.1.14. (uitreiking van stukken) 1 Het betekend")[0]
+
+
+def test_redactionele_tekst_tussen_red_haken_is_geen_verschil():
+    page = ('<div id="Artikel435b"><p>Artikel 435b</p><ul><li><p class="lid"><span class="lidnr">2 </span>'
+            ' [Red: Vervallen.] </p></li></ul></div>')
+    site = verify.extract_article_text(page, "Artikel435b")
+    assert verify.compare("Artikel 435b 2 Vervallen.", site) == (True, "")
+
+
+def test_eerder_verschil_wordt_opnieuw_vergeleken_en_hersteld(fake, conn):
+    sync.run("full", conn=conn)
+    conn.execute("UPDATE texts SET plain=replace(plain, 'Geen feit', 'Geen enkel feit')")
+    conn.commit()
+    assert verify.check_wetten(conn)["afwijking"] == 1
+    conn.execute("UPDATE texts SET plain=replace(plain, 'Geen enkel feit', 'Geen feit')")
+    conn.commit()
+    res = verify.check_wetten(conn, n=1)
+    assert res["afwijking"] == 0
+    oud = conn.execute("SELECT result, detail FROM checks WHERE kind='wetten' ORDER BY id").fetchall()
+    assert "afwijking" not in [r["result"] for r in oud]
+    assert any(r["result"] == "hersteld" and "opnieuw vergeleken" in r["detail"] for r in oud)
+
+
+def test_nog_niet_in_werking_valt_buiten_steekproef_en_eerder_verschil_is_hersteld(fake, conn):
+    sync.run("full", conn=conn)
+    t = conn.execute("SELECT label FROM toestanden WHERE actueel=1 AND geldig_van<=date('now') AND geldig_tot>=date('now')"
+                     " AND deleted=0").fetchone()[0]
+    path = conn.execute("SELECT n.path FROM nodes n JOIN toestanden s ON s.id=n.toestand_id"
+                        " WHERE s.label=? AND n.type='artikel' LIMIT 1", (t,)).fetchone()[0]
+    conn.execute("UPDATE nodes SET status='nogniet' WHERE path=?", (path,))
+    conn.execute("INSERT INTO checks (created, kind, bwb_id, label, path, result, detail) VALUES"
+                 " (datetime('now'), 'wetten', ?, ?, ?, 'fout', 'Artikel niet gevonden op de pagina')", (BWB, t, path))
+    conn.commit()
+    assert path not in [u["path"] for u in verify.sample_units(conn, 50)]
+    verify.check_wetten(conn)
+    assert conn.execute("SELECT result FROM checks WHERE path=? ORDER BY id LIMIT 1", (path,)).fetchone()[0] == "hersteld"
