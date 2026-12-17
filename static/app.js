@@ -1545,17 +1545,30 @@ function wireWetboek(bwb, r, nodes) {
     }
   });
 
-  // --- scroll-spy: actief = laatste onderdeel waarvan de bovenkant onder de zoekbalk door is
-  let targets = [], current = null, ticking = false;
-  const collect = () => { targets = $$("#doc .unit, #doc .ch").filter((el) => el.offsetParent !== null); };
-  const LINE = () => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56) + 64 + 24;
+  // --- scroll-spy: actief = laatste onderdeel waarvan de bovenkant de leeslijn net onder de zoekbalk voorbij is.
+  // De leeslijn ligt 32px onder de balk: een artikel loopt met 22px lege ruimte af, dus zodra er van het vorige
+  // artikel minder dan ongeveer 10px tekst onder de balk zichtbaar is, geldt het volgende als het onderdeel dat je leest.
+  let targets = [], starts = [], current = null, ticking = false;
+  const collect = () => {
+    targets = $$("#doc .unit, #doc .ch").filter((el) => el.offsetParent !== null);
+    // Staat er een ingeklapte rij vervallen artikelen vóór een onderdeel, dan begint het onderdeel bij die rij
+    starts = targets.map((el) => {
+      let prev = el.previousElementSibling;
+      while (prev && prev.offsetParent === null) prev = prev.previousElementSibling;
+      return prev?.classList.contains("verv-run") ? prev : el;
+    });
+  };
+  const LINE = () => ($(".wb-bar")?.getBoundingClientRect().bottom ?? 120) + 32;
+  // Een onderdeel begint waar het vorige ophoudt (witruimte ertussen hoort bij het nieuwe), of bij de rij vervallen artikelen
+  const startTop = (i) => starts[i] !== targets[i] || !i ? starts[i].getBoundingClientRect().top
+    : Math.min(targets[i].getBoundingClientRect().top, targets[i - 1].getBoundingClientRect().bottom);
   const activeEl = () => {
     if (!targets.length) return null;
     const line = LINE();
     let lo = 0, hi = targets.length - 1, best = 0;
     while (lo <= hi) {  // binair zoeken: ook bij >1000 artikelen snel
       const mid = (lo + hi) >> 1;
-      if (targets[mid].getBoundingClientRect().top <= line) { best = mid; lo = mid + 1; } else hi = mid - 1;
+      if (startTop(mid) <= line) { best = mid; lo = mid + 1; } else hi = mid - 1;
     }
     return targets[best];
   };
