@@ -1,11 +1,16 @@
 {
-  "gepubliceerd": "2026-12-20T10:37:53+01:00",
-  "laatste_sync": "2026-12-20T10:35:15+01:00",
+  "gepubliceerd": "2026-12-21T11:54:21+01:00",
+  "laatste_sync": "2026-12-21T11:53:49+01:00",
   "resultaat": "ok",
   "aantallen": {
     "regelingen": 57,
     "versies": 2045,
     "teksten": 253640
   },
-  "waarschuwingen": []
+  "waarschuwingen": [
+    {
+      "level": "info",
+      "text": "Steekproef tegen wetten.overheid.nl staat op pending: de site weigerde de verzoeken. De overige controles zijn wel uitgevoerd."
+    }
+  ]
 }
