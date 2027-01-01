@@ -1,11 +1,16 @@
 {
-  "gepubliceerd": "2026-12-31T12:19:41+01:00",
-  "laatste_sync": "2026-12-31T12:16:55+01:00",
+  "gepubliceerd": "2027-01-01T12:30:17+01:00",
+  "laatste_sync": "2027-01-01T12:27:38+01:00",
   "resultaat": "ok",
   "aantallen": {
     "regelingen": 57,
-    "versies": 2053,
-    "teksten": 254187
+    "versies": 2064,
+    "teksten": 257383
   },
-  "waarschuwingen": []
+  "waarschuwingen": [
+    {
+      "level": "warning",
+      "text": "Steekproef vond 2 verschillen met wetten.overheid.nl in de afgelopen 7 dagen."
+    }
+  ]
 }
