@@ -1,6 +1,6 @@
 {
-  "gepubliceerd": "2027-01-01T12:30:17+01:00",
-  "laatste_sync": "2027-01-01T12:27:38+01:00",
+  "gepubliceerd": "2027-01-02T11:42:06+01:00",
+  "laatste_sync": "2027-01-02T11:38:23+01:00",
   "resultaat": "ok",
   "aantallen": {
     "regelingen": 57,
@@ -10,7 +10,7 @@
   "waarschuwingen": [
     {
       "level": "warning",
-      "text": "Steekproef vond 2 verschillen met wetten.overheid.nl in de afgelopen 7 dagen."
+      "text": "Steekproef vond 4 verschillen met wetten.overheid.nl in de afgelopen 7 dagen."
     }
   ]
 }
